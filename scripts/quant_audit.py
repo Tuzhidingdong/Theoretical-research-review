@@ -72,4 +72,31 @@ def henderson_hasselbalch(ph, pka_list, neutral_state_index=None, species_type="
         ni=neutral_state_index; assumption="user_supplied"
     states=[]
     for i,f in enumerate(frac):
-        label=("cation","zwitterion","anion")[i] if st=="ampholyte" and len(pk)
+        label=("cation","zwitterion","anion")[i] if st=="ampholyte" and len(pk)True); temp=_num(temperature_k,"temperature_k",True)
+    time_s=tps*1e-12; kbt=K_B_EV_K*temp; arg=kbt*time_s/H_EV_S
+    if arg<=0: raise QuantAuditError("kBT*time/h must be positive")
+    barrier=kbt*math.log(arg)
+    return {"input":{"time_ps":time_ps,"temperature_k":temperature_k},"formula":"DeltaG‡_max = k_B*T*ln(k_B*T*t/h)",
+      "units":{"time_ps":"ps","temperature_k":"K","barrier":"eV and kJ mol^-1"},
+      "result":{"time_s":time_s,"kBT_eV":kbt,"kBT_times_t_over_h":arg,"barrier_ceiling_eV":barrier,"barrier_ceiling_kJ_mol":barrier*EV_TO_KJ_MOL},
+      "interpretation":"TST order-of-magnitude sampling ceiling, not a guarantee that an event occurs."}
+
+def henderson_hasselbalch(ph, pka_list, neutral_state_index=None, species_type="acid"):
+    p=_num(ph,"ph");
+    if not isinstance(pka_list,(list,tuple)) or not pka_list: raise QuantAuditError("pka_list must be a non-empty list")
+    pk=[_num(x,"pKa") for x in pka_list]
+    if pk!=sorted(pk): raise QuantAuditError("pka_list must be in nondecreasing order")
+    st=str(species_type).lower()
+    if st not in ("acid","ampholyte"): raise QuantAuditError("species_type must be acid or ampholyte")
+    if st=="ampholyte" and len(pk)<2: raise QuantAuditError("ampholyte requires at least two pKa values")
+    logs=[0.0]; cum=0.0
+    for i,k in enumerate(pk,1):
+        cum+=k; logs.append(i*p-cum)
+    m=max(logs); weights=[10.0**(x-m) for x in logs]; total=sum(weights); frac=[w/total for w in weights]
+    if neutral_state_index is None: ni=1 if st=="ampholyte" else 0; assumption="zwitterion_default" if st=="ampholyte" else "fully_protonated_default"
+    else:
+        if isinstance(neutral_state_index,bool) or not isinstance(neutral_state_index,int) or not 0<=neutral_state_index<len(frac): raise QuantAuditError("neutral_state_index out of range")
+        ni=neutral_state_index; assumption="user_supplied"
+    states=[]
+    for i,f in enumerate(frac):
+        label=("cation","zwitterion","anion")[i] if st=="ampholyte" and len(pk
