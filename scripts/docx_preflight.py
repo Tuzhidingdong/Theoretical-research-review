@@ -18,7 +18,7 @@ DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.I)
 FIG = re.compile(r"\b(?:Figure|Fig\.?)\s*(\d+)\b", re.I)
 TABLE = re.compile(r"\bTable\s*(\d+)\b", re.I)
 SI = re.compile(r"\b(Figure|Fig\.?|Table|Section|Note)\s*(S\d+)\b", re.I)
-VALUE = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d+)?\s*(?:×\s*10\s*\^?\s*[-+]?\d+|eV|meV|kJ\s*/\s*mol|kcal\s*/\s*mol|%|K|GPa|MPa|nm|μm|um)\b", re.I)
+VALUE = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d+)?\s*(?:×\s*10\s*\^?\s*[-+]?\d+|eV|meV|kJ\s*/\s*mol|kcal\s*/\s*mol|%|K|GPa|MPa|nm|μm|um)(?=$|[^\w])", re.I)
 
 def node_text(node):
     out = []
@@ -101,6 +101,10 @@ def read_docx(path):
                     "plain": plain, "comments": comments, "footnotes": footnotes}
     except zipfile.BadZipFile as exc:
         raise ValueError("Invalid DOCX/ZIP container: " + str(path)) from exc
+    except KeyError as exc:
+        raise ValueError("Invalid DOCX: missing OOXML part " + str(exc)) from exc
+    except ET.ParseError as exc:
+        raise ValueError("Malformed OOXML XML: " + str(exc)) from exc
 
 def render(doc, title):
     lines = ["# Extracted " + title, "", "> Source: " + Path(doc["path"]).name, ""]
