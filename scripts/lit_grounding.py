@@ -251,6 +251,7 @@ def audit_citations(markdown_text, api_status, mailto=None, timeout=DEFAULT_TIME
     for doi in dois:
         evidence = openalex_records.get(doi)
         resolution_source = "openalex" if evidence else ""
+        lookup_failure = None
         if evidence is None and not offline:
             payload = _api_get("crossref", _crossref_url(doi, mailto), api_status, mailto, timeout)
             if payload:
@@ -258,12 +259,16 @@ def audit_citations(markdown_text, api_status, mailto=None, timeout=DEFAULT_TIME
                 if normalize_doi(message.get("DOI")) == doi:
                     evidence = crossref_to_evidence(message)
                     resolution_source = "crossref"
+            else:
+                crossref_status = api_status["crossref"]["status"]
+                if crossref_status in ("offline", "error"):
+                    lookup_failure = crossref_status
         if evidence is None:
             evidence = {
                 "title": "", "year": None, "doi": doi, "venue": "",
                 "cited_by_count": 0, "abstract_snippet": "", "work_type": "", "openalex_id": "",
             }
-            if not offline:
+            if not offline and not lookup_failure:
                 unresolved.append(doi)
         year = evidence.get("year")
         is_recent = bool(year and year >= current_year - 2)
@@ -273,7 +278,7 @@ def audit_citations(markdown_text, api_status, mailto=None, timeout=DEFAULT_TIME
             "doi": doi,
             "resolved": bool(resolution_source),
             "resolution_source": resolution_source or None,
-            "resolution_status": "resolved" if resolution_source else ("offline" if offline else "unresolved"),
+            "resolution_status": "resolved" if resolution_source else ("offline" if offline else (lookup_failure or "unresolved")),
             "title": evidence.get("title", ""),
             "year": year,
             "venue": evidence.get("venue", ""),
