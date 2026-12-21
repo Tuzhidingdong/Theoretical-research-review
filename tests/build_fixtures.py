@@ -99,6 +99,7 @@ def main():
         ("Table 2 lists the parameters.", None),
         ("Table 1 reports the convergence data, although no k-point or sampling convergence was performed.", None),
         ("Table S3 contains supplementary values.", None),
+        ("See Section S2 and Note S5 for additional computational details.", None),
         ("The MLIP force errors were not audited against an independent DFT test set.", None),
         ("The calculated 0.25 eV barrier and 40% increase are consistent with the conclusion.", None),
         ("Conclusions", "Heading1"),
@@ -112,9 +113,8 @@ def main():
           tables=[[["Metric", "Value"], ["barrier", "0.25 eV"]]])
     si = [
         ("Supporting Information", "Title"),
-        ("Figure S1. Structural details.", "Heading2"),
-        ("Figure S2. Additional model.", "Heading2"),
         ("Section S2. Computational details.", "Heading2"),
+        ("Note S5. Supplemental methodological note.", "Heading2"),
         ("Figure S4. Uncited supplemental figure.", "Heading2"),
         ("Table S1. Uncited supplemental table.", "Heading2"),
     ]
