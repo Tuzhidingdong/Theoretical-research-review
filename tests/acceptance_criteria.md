@@ -85,3 +85,26 @@ python scripts/docx_preflight.py --mode manuscript --main tests/fixtures/sample_
 - [ ] Lead every criticism with evidence; avoid generic reviewer language.
 - [ ] Severity is exactly one of Blocker, Major, Minor, Editorial; Editorial is Mode 2 only.
 - [ ] Mode 1 evaluates science/feasibility only.
+
+## 8. Phase 2 — submission bundle, boundary safety, and false-positive calibration
+
+- [ ] `python tests/build_fixtures.py` creates bad, good, and edge fixture sets, including all `sample_good_*` and `sample_edge_*` DOCX files.
+- [ ] `--cover-letter <path.docx>` is accepted in manuscript mode and writes `extracted_cover_letter.md` with `[CL-P001]`, `[CL-P002]`, … IDs.
+- [ ] The JSON report records `cover_letter_supplied`, `cover_letter_word_count`, and `cover_letter_paragraph_count`; absent Cover Letter is false/zero.
+- [ ] Abstract starts at standalone `Abstract` or paragraph-start `Abstract:` and stops at Heading styles, Keywords/Key words/TOC/Graphical Abstract/Significance/Introduction/Main Text/Results, or numbered main sections.
+- [ ] Abstract word/paragraph totals include only extracted Abstract content. More than 600 words or more than 3 paragraphs sets `abstract_boundary_warning` for manual verification.
+- [ ] Cross-reference parser handles singular/plural Figures/Figs/Tables/Sections/Notes and Supplementary variants; expands ranges using hyphen/en dash/em dash/`to`; subfigure labels such as `2a–c` normalize to parent `2`.
+- [ ] SI definitions recognize `Section S1`, paragraph-start `S1.` / `S1 `, and `Supplementary Figure/Table/Note/Section N` normalized to `Type SN`.
+- [ ] `Zn(002)` does not count as an equation. Count only OMML paragraphs, explicit `Eq. (N)` / `Equation (N)` references, or tab/spacing-delimited trailing equation numbers.
+- [ ] OMML `m:oMath` / `m:oMathPara` text is retained inline as `[MATH: ...]`.
+- [ ] `<w:del>` / `<w:delText>` remain excluded; `<w:ins>` text remains included.
+- [ ] References are counted only after a `References` / `Bibliography` heading; `1. Introduction` is never counted as a bibliography entry.
+- [ ] Mode 1 stdout JSON explicitly contains `"issues": []`.
+- [ ] Comment text is emitted once as `> [Comment #id] ...` below its anchored paragraph; no duplicate end-of-document Comments block is emitted.
+- [ ] Edge fixture yields a 150-word Abstract, one OMML equation, one reference entry, no `Zn(002)` equation false positive, and expands Figures S1–S3 / Tables S1–S2.
+- [ ] Bad fixtures retain the original four warning classes (Figure order, Table order, missing SI item, duplicate DOI); good fixtures have zero mechanical issues.
+- [ ] `python -m unittest discover -s tests -p 'test_*.py' -v` passes using only the Python standard library.
+- [ ] Reviewer audits Abstract extraction before citing JSON; classifies preflight alerts TP/FP and records FP root cause.
+- [ ] Zero-Blocker review is explicitly valid; no severity inflation. Author-stated limitations are not required revisions unless they directly undermine the core claim.
+- [ ] Long SI workflow starts with contents and figure/table inventory, then targeted deep reading of Main-cited and methods/error/statistics sections.
+- [ ] Mode 2 package is Main + SI + optional Cover Letter; supplied Cover Letter receives a consistency audit against Abstract and Conclusion.

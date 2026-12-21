@@ -9,7 +9,7 @@ A two-mode review Skill for theory-, computation-, and model-driven research. It
 
 ## Quick start
 
-The Skill entry point is [`SKILL.md`](SKILL.md). Read the general decision framework in `references/core_principles.md`, then the matching mode rubric. For atomistic/computational chemistry, also load `references/domain_packs/atomistic_comp_chem.md`.
+The Skill entry point is [`SKILL.md`](SKILL.md). Read the general decision framework in `references/core_principles.md`, then the matching mode rubric. For atomistic/computational chemistry, load `references/domain_packs/atomistic_comp_chem.md`; for Bayesian, meta-analysis, censoring, sensitivity, or UQ methods, also load `references/domain_packs/stats_meta_uq.md`. Load every relevant pack for mixed-method papers.
 
 ### DOCX preflight (Python 3 standard library only)
 
@@ -28,10 +28,11 @@ python scripts/docx_preflight.py \
   --mode manuscript \
   --main tests/fixtures/sample_bad_manuscript.docx \
   --si tests/fixtures/sample_bad_si.docx \
+  --cover-letter tests/fixtures/sample_good_cover_letter.docx \
   --out-dir .preflight/manuscript
 ```
 
-The command writes `extracted_main.md`; when SI is supplied it also writes `extracted_si.md`. Manuscript mode additionally writes `preflight_report.json`. Without `--out-dir`, output goes to `<main-file-stem>_preflight/` beside the main DOCX.
+The command writes `extracted_main.md`; when SI is supplied it also writes `extracted_si.md`, and when a Cover Letter is supplied it writes `extracted_cover_letter.md` with `[CL-P###]` identifiers. Manuscript mode additionally writes `preflight_report.json`, including Cover Letter counts and an Abstract-boundary warning when manual verification is needed. Without `--out-dir`, output goes to `<main-file-stem>_preflight/` beside the main DOCX.
 
 ## Review invariants
 

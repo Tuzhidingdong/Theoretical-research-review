@@ -5,10 +5,10 @@ Mode 2 has two parallel tracks. Run the DOCX mechanical preflight first when a `
 ## Mandatory first action for DOCX
 
 ```bash
-python scripts/docx_preflight.py --mode manuscript --main <main.docx> [--si <si.docx>] [--out-dir <dir>]
+python scripts/docx_preflight.py --mode manuscript --main <main.docx> [--si <si.docx>] [--cover-letter <cover-letter.docx>] [--out-dir <dir>]
 ```
 
-Read `extracted_main.md`, `extracted_si.md` (if present), and `preflight_report.json`. Confirm the underlying text for each alert; report false positives or parser limitations rather than copying an alert uncritically. If preflight was not run, state why. Do not imply that the tool checked content it cannot see (for example, visual figure resolution or actual citation metadata).
+The submission bundle is **Main + SI + optional Cover Letter**. When supplied, read `extracted_cover_letter.md` as well. Before citing JSON, verify Abstract word/paragraph counts and `abstract_boundary_warning`; confirm the extracted boundary excludes Keywords and body sections. Classify each alert TP / FP / not assessable and record any FP root cause. Verify all results against source text; never copy an alert uncritically. If preflight was not run, state why. Do not imply that the tool checked content it cannot see (for example, visual figure resolution or actual citation metadata).
 
 # Track A — Scientific four-gate review
 
@@ -80,6 +80,14 @@ State the highest substantiated tier and the evidence. Do not reward ambition or
 - Do not claim DOI existence, retraction status, title/author accuracy, or metadata validation from this local script; use a reliable bibliographic source if that check is in scope.
 - Keep all style and layout comments under `Editorial`, not under scientific severities.
 
+## B5. Cover Letter consistency (mandatory when supplied)
+
+- Compare every substantive novelty, universality, performance, mechanism, and application claim in the Cover Letter against the manuscript Abstract and Conclusion.
+- Flag claims extending beyond the modeled systems, conditions, evidence, or uncertainty; also flag promised selling points not delivered in the Main or SI.
+- Check numerical claims, study design, validation status, and the contribution tier across all three documents.
+- Distinguish concise framing from scope inflation. The Cover Letter need not repeat the manuscript, but must not imply broader claims or evidence that the paper does not contain.
+- If no Cover Letter is supplied, mark this check **Not applicable**.
+
 ## Mechanical preflight interpretation
 
 Summarize the script output directly:
@@ -90,7 +98,11 @@ Summarize the script output directly:
 - Duplicate DOI and suspected duplicate reference entries.
 - Abstract key-number occurrences outside Abstract and Conclusion as heuristic consistency prompts.
 
-Each item must be marked `confirmed`, `not confirmed`, or `not assessable` after checking the source text. Never convert a mechanical warning directly into a Blocker without assessing scientific impact.
+Each item must be marked `confirmed`, `not confirmed`, or `not assessable` after source verification, and classified **TP / FP** where applicable. For an FP, state the parser/document-structure root cause and corrected interpretation. Never convert a mechanical warning directly into a Blocker without assessing scientific impact.
+
+## Positive calibration and reading strategy
+
+Zero Blockers is a valid result when supported by evidence; do not inflate severity. Separate author-stated limitations/future directions from defects. A limitation becomes a required issue only when it directly weakens the central claim or invalidates the inference. For long SI files, scan the contents and figure/table inventory first, then deep-read Main-cited sections and methods, convergence/error-budget, sampling, and statistics/UQ sections. Use targeted cross-references to avoid omissions caused by unstructured, context-limited reading.
 
 ## Severity and decision
 

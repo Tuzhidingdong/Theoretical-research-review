@@ -10,26 +10,51 @@ from pathlib import Path
 import xml.etree.ElementTree as ET
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
-def q(tag):
-    return W + tag
+M = "{http://schemas.openxmlformats.org/officeDocument/2006/math}"
+def q(tag): return W + tag
+
+def mq(tag): return M + tag
 
 WORD = re.compile(r"\b[\w’'-]+\b", re.UNICODE)
 DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.I)
-FIG = re.compile(r"\b(?:Figure|Fig\.?)\s*(\d+)\b", re.I)
-TABLE = re.compile(r"\bTable\s*(\d+)\b", re.I)
-SI = re.compile(r"\b(Figure|Fig\.?|Table|Section|Note)\s*(S\d+)\b", re.I)
 VALUE = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d+)?\s*(?:×\s*10\s*\^?\s*[-+]?\d+|eV|meV|kJ\s*/\s*mol|kcal\s*/\s*mol|%|K|GPa|MPa|nm|μm|um)(?=$|[^\w])", re.I)
+KIND_PATTERN = re.compile(
+    r"\b(?P<supp>Supplementary\s+)?(?P<kind>Figures?|Figs?\.?|Tables?|Sections?|Notes?)\s+"
+    r"(?P<items>S?\d+[a-z]?(?:\s*(?:,|;|and|&|to|[-–—])\s*S?\d+[a-z]?|\s*[-–—]\s*[a-z])*)", re.I)
+ABSTRACT_END = re.compile(
+    r"^(?:Keywords?\b|Key\s+words?\b|TOC\b|Graphical\s+Abstract\b|Significance\b|"
+    r"Introduction\b|Main\s+Text\b|Results\b)", re.I)
 
-def node_text(node):
+
+def _iter_text(node):
+    """Yield visible Word text, omitting tracked deletions and preserving OMML."""
     out = []
-    for el in node.iter():
+    def walk(el):
+        if el.tag in (q("del"), q("delText")):
+            return
         if el.tag == q("t") and el.text:
             out.append(el.text)
-        elif el.tag == q("tab"):
+            return
+        if el.tag == mq("oMath") or el.tag == mq("oMathPara"):
+            parts = [x.text or "" for x in el.iter(mq("t")) if x.text]
+            if parts:
+                out.append("[MATH: " + "".join(parts).strip() + "]")
+            return
+        if el.tag == q("tab"):
             out.append("\t")
-        elif el.tag in (q("br"), q("cr")):
+            return
+        if el.tag in (q("br"), q("cr")):
             out.append("\n")
+            return
+        for child in list(el):
+            walk(child)
+    walk(node)
     return "".join(out).strip()
+
+
+def node_text(node):
+    return _iter_text(node)
+
 
 def read_docx(path):
     path = Path(path)
@@ -88,7 +113,9 @@ def read_docx(path):
                     for marker in child.findall(".//w:commentRangeStart", {"w": W[1:-1]}) + child.findall(".//w:commentReference", {"w": W[1:-1]}):
                         cid = marker.get(q("id"), "")
                         if cid in comments: ids.add(cid)
-                    row = {"index": idx, "text": val, "level": level, "style": style, "comments": sorted(ids)}
+                    has_math = any(el.tag in (mq("oMath"), mq("oMathPara")) for el in child.iter())
+                    row = {"index": idx, "text": val, "level": level, "style": style,
+                           "comments": sorted(ids), "has_math": has_math}
                     paras.append(row)
                     blocks.append({"kind": "paragraph", **row})
                 elif child.tag == q("tbl"):
@@ -106,17 +133,22 @@ def read_docx(path):
     except ET.ParseError as exc:
         raise ValueError("Malformed OOXML XML: " + str(exc)) from exc
 
-def render(doc, title):
+
+def render(doc, title, prefix="P"):
     lines = ["# Extracted " + title, "", "> Source: " + Path(doc["path"]).name, ""]
+    rendered_comments = set()
     for b in doc["blocks"]:
         if b["kind"] == "paragraph":
             if not b["text"]: continue
+            pid = "[%s%03d]" % (prefix, b["index"])
             if b["level"]:
-                lines += ["#" * (b["level"] + 1) + " " + b["text"] + " [P%03d]" % b["index"], ""]
+                lines += ["#" * (b["level"] + 1) + " " + b["text"] + " " + pid, ""]
             else:
-                lines += ["[P%03d] %s" % (b["index"], b["text"]), ""]
+                lines += [pid + " " + b["text"], ""]
             for cid in b["comments"]:
-                lines += ["> Comment %s: %s" % (cid, doc["comments"][cid]), ""]
+                if cid not in rendered_comments:
+                    lines += ["> [Comment #%s] %s" % (cid, doc["comments"][cid]), ""]
+                    rendered_comments.add(cid)
         elif b["rows"]:
             rows = b["rows"]
             width = max(map(len, rows))
@@ -125,51 +157,200 @@ def render(doc, title):
             lines.append("| " + " | ".join(["---"] * width) + " |")
             lines.extend("| " + " | ".join(r) + " |" for r in rows[1:])
             lines.append("")
-    if doc["comments"]:
-        lines += ["## Comments", ""]
-        lines.extend("- Comment %s: %s" % item for item in sorted(doc["comments"].items()))
     if doc["footnotes"]:
         lines += ["", "## Footnotes", ""]
         lines.extend("- Footnote %s: %s" % (f["id"], f["text"]) for f in doc["footnotes"])
     return "\n".join(lines).rstrip() + "\n"
 
-def unique_order(text, pattern, name):
+
+def _expand_items(items):
+    """Expand numeric/range lists; subfigure letters collapse to the parent number."""
+    tokens = re.split(r"\s*(?:,|;|and|&|to|[-–—])\s*", items, flags=re.I)
+    out = []
+    i = 0
+    while i < len(tokens):
+        token = tokens[i].strip()
+        if not token: i += 1; continue
+        m = re.fullmatch(r"(S?)(\d+)([a-z]?)", token, re.I)
+        if not m:
+            # A trailing letter in a range such as 2a-c belongs to the same parent label.
+            if i and re.fullmatch(r"[a-z]", token, re.I):
+                prev = re.fullmatch(r"(S?)(\d+)[a-z]?", tokens[i-1].strip(), re.I)
+                if prev:
+                    label = ("S" if prev.group(1) else "") + prev.group(2)
+                    if label not in out: out.append(label)
+            i += 1
+            continue
+        prefix, number, _letter = m.groups()
+        label = prefix.upper() + number
+        if label not in out: out.append(label)
+        if i + 1 < len(tokens):
+            nxt = tokens[i+1].strip()
+            end = re.fullmatch(r"(S?)(\d+)([a-z]?)", nxt, re.I)
+            if end and (not prefix or not end.group(1) or prefix.lower() == end.group(1).lower()):
+                end_num = int(end.group(2))
+                start_num = int(number)
+                if end_num > start_num and end_num - start_num <= 100:
+                    for n in range(start_num + 1, end_num + 1):
+                        v = prefix.upper() + str(n)
+                        if v not in out: out.append(v)
+                i += 2
+                continue
+            if re.fullmatch(r"[a-z]", nxt, re.I):
+                i += 2
+                continue
+        i += 1
+    return out
+
+
+def extract_labels(text):
+    labels = set()
+    for m in KIND_PATTERN.finditer(text):
+        kind = m.group("kind").lower().rstrip(".")
+        if kind.startswith("fig"): typ = "Figure"
+        elif kind.startswith("table"): typ = "Table"
+        elif kind.startswith("section"): typ = "Section"
+        else: typ = "Note"
+        supp = bool(m.group("supp"))
+        for num in _expand_items(m.group("items")):
+            if supp and not num.startswith("S"): num = "S" + num
+            if num[-1:].isalpha() and not num.startswith("S"): num = num[:-1]
+            labels.add(typ + " " + num.upper())
+    # Explicit section-style references such as "Section S1" are covered above.
+    return labels
+
+
+def _ordered_kind_numbers(text, kind_prefix):
     vals = []
-    for m in pattern.finditer(text):
-        n = int(m.group(1))
+    for match in KIND_PATTERN.finditer(text):
+        kind = match.group("kind").lower().rstrip(".")
+        if not kind.startswith(kind_prefix):
+            continue
+        for label in _expand_items(match.group("items")):
+            if label.startswith("S"):
+                continue
+            try:
+                number = int(re.match(r"\d+", label).group(0))
+            except (AttributeError, ValueError):
+                continue
+            if number not in vals:
+                vals.append(number)
+    return vals
+
+
+def figure_numbers(text):
+    return _ordered_kind_numbers(text, "fig")
+
+
+def table_numbers(text):
+    return _ordered_kind_numbers(text, "table")
+
+
+def unique_order(text, getter, name):
+    vals = []
+    for n in getter(text):
         if n not in vals: vals.append(n)
     if vals != sorted(vals):
         return {"type": name.lower() + "_citation_order", "severity": "warning",
                 "first_citation_order": vals, "message": "First citation order is not ascending."}
     return None
 
+
 def si_labels(text):
     out = set()
-    for typ, num in SI.findall(text):
-        typ = "Figure" if typ.lower().startswith("fig") else typ.title()
-        out.add(typ + " " + num.upper())
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line: continue
+        # Numbered SI sections commonly omit the word "Section" entirely.
+        m = re.match(r"^S(\d+)\s*(?:\.|\s+)", line, re.I)
+        if m:
+            out.add("Section S" + m.group(1))
+        for typ in ("Figure", "Table", "Note", "Section"):
+            m = re.match(r"^Supplementary\s+" + typ + r"s?\s+(S?\d+[a-z]?(?:\s*(?:,|and|&|to|[-–—])\s*(?:S?\d+[a-z]?|[a-z]))*)", line, re.I)
+            if m:
+                for num in _expand_items(m.group(1)):
+                    if not num.startswith("S"): num = "S" + num
+                    out.add(typ + " " + num.upper().rstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
+        # Explicitly labeled Figure S1 / Fig. S1 / Table S1 / Note S1 / Section S1.
+        m = re.match(r"^(?:Fig(?:ure)?s?\.?|Tables?|Sections?|Notes?)\s+(S\d+[a-z]?(?:\s*(?:,|and|&|to|[-–—])\s*(?:S?\d+[a-z]?|[a-z]))*)", line, re.I)
+        if m:
+            kind = m.group(0).split()[0].lower().rstrip(".")
+            typ = "Figure" if kind.startswith("fig") else "Table" if kind.startswith("table") else "Section" if kind.startswith("section") else "Note"
+            for num in _expand_items(m.group(1)):
+                if not num.startswith("S"): num = "S" + num
+                out.add(typ + " " + num.upper().rstrip("ABCDEFGHIJKLMNOPQRSTUVWXYZ"))
     return out
+
 
 def values(text):
     return {re.sub(r"\s+", "", x).lower() for x in VALUE.findall(text)}
 
+
+def abstract_section(paras):
+    start = None
+    inline = ""
+    for i, p in enumerate(paras):
+        s = p["text"].strip()
+        m = re.match(r"^Abstract\s*:\s*(.*)$", s, re.I)
+        if m:
+            start, inline = i, m.group(1).strip()
+            break
+        if re.fullmatch(r"Abstract", s, re.I):
+            start = i
+            break
+    if start is None: return None, "", []
+    collected = []
+    if inline: collected.append(inline)
+    end = len(paras)
+    for i in range(start + 1, len(paras)):
+        p = paras[i]
+        s = p["text"].strip()
+        if not s: continue
+        numbered = re.match(r"^\d+\.\s+[A-Z]", s)
+        if p["level"] is not None or ABSTRACT_END.match(s) or numbered:
+            end = i
+            break
+        collected.append(s)
+    if start + 1 < len(paras) and inline:
+        # The Abstract: paragraph's remainder is itself a paragraph in the extracted body.
+        indexes = [start] + list(range(start + 1, end))
+    else:
+        indexes = list(range(start + 1, end))
+    return start, "\n".join(collected), indexes
+
+
+def reference_entries(paras):
+    in_refs = False
+    refs = []
+    for p in paras:
+        s = p["text"].strip()
+        if not s: continue
+        if re.match(r"^(?:References|Bibliography)\s*:?$", s, re.I):
+            in_refs = True
+            continue
+        if not in_refs: continue
+        if p["level"] is not None and not re.match(r"^\[?\d{1,3}[.)\]]\s+", s):
+            break
+        refs.append(s)
+    return refs
+
+
 def manuscript_report(main, si):
     paras, text = main["paragraphs"], main["plain"]
-    abs_i = next((i for i,p in enumerate(paras) if p["text"].strip().lower() == "abstract"), None)
-    con_i = next((i for i,p in enumerate(paras) if p["level"] and re.search(r"\bconclusions?\b", p["text"], re.I)), None)
-    abstract = ""
-    if abs_i is not None:
-        end = next((i for i in range(abs_i + 1, len(paras)) if paras[i]["level"]), len(paras))
-        abstract = "\n".join(p["text"] for p in paras[abs_i + 1:end])
-    conclusion = "\n".join(p["text"] for p in paras[con_i + 1:] if p["level"] is None) if con_i is not None else ""
-    body = "\n".join(p["text"] for p in paras if p["text"] not in abstract.splitlines())
-    issues = [x for x in (unique_order(text, FIG, "Figure"), unique_order(text, TABLE, "Table")) if x]
-    main_si, actual_si = si_labels(text), si_labels(si["plain"]) if si else set()
+    abs_i, abstract, abstract_indexes = abstract_section(paras)
+    con_i = next((i for i,p in enumerate(paras) if re.search(r"^\s*(?:\d+\.\s+)?Conclusions?\s*$", p["text"], re.I)), None)
+    conclusion = "\n".join(p["text"] for p in paras[con_i + 1:] if p["text"].strip()) if con_i is not None else ""
+    excluded = set(abstract_indexes)
+    body = "\n".join(p["text"] for i,p in enumerate(paras) if i not in excluded and (con_i is None or i < con_i))
+    issues = [x for x in (unique_order(text, figure_numbers, "Figure"), unique_order(text, table_numbers, "Table")) if x]
+    main_si = extract_labels(text)
+    actual_si = si_labels(si["plain"]) if si else set()
+    main_si = {x for x in main_si if x.split()[-1].startswith("S")}
     missing = sorted(main_si - actual_si) if si else []
     orphan = sorted(actual_si - main_si) if si else []
     if missing: issues.append({"type": "missing_si_items", "severity": "warning", "items": missing})
     if orphan: issues.append({"type": "orphan_si_items", "severity": "info", "items": orphan})
-    refs = [p["text"] for p in paras if re.match(r"^\s*\[?\d{1,3}[.)\]]\s+", p["text"])]
+    refs = reference_entries(paras)
     doi_map = {}
     for i, ref in enumerate(refs, 1):
         for doi in DOI.findall(ref):
@@ -180,15 +361,30 @@ def manuscript_report(main, si):
     duplicate_refs = [k for k,n in Counter(normalized).items() if k and n > 1]
     if duplicate_refs: issues.append({"type": "suspected_duplicate_references", "severity": "warning", "items": duplicate_refs})
     av, bv, cv = values(abstract), values(body), values(conclusion)
+    equation_ids = set(re.findall(r"\b(?:Eq\.?|Equation)\s*\(?\s*(\d{1,3})\s*\)?", text, re.I))
+    omml_count = sum(1 for p in paras if p["has_math"])
+    standalone = set(re.findall(r"(?:\t|\s{2,})\((\d{1,3})\)\s*$", text, re.M))
+    equation_count = len(equation_ids | standalone) + omml_count
+    stats = {
+        "main_word_count": len(WORD.findall(text)),
+        "abstract_word_count": len(WORD.findall(abstract)) if abs_i is not None else None,
+        "abstract_paragraph_count": len(abstract_indexes),
+        "abstract_detected": abs_i is not None,
+        "figure_label_count": len(set(figure_numbers(text))),
+        "table_label_count": len(set(table_numbers(text))),
+        "equation_label_count": equation_count,
+        "reference_entry_count": len(refs),
+        "table_count": len(main["tables"]),
+    }
+    warning = None
+    if abs_i is not None and (stats["abstract_word_count"] > 600 or stats["abstract_paragraph_count"] > 3):
+        warning = {"word_count": stats["abstract_word_count"], "paragraph_count": stats["abstract_paragraph_count"],
+                   "message": "Abstract extraction exceeds 600 words or 3 paragraphs; manually verify the boundary before downstream numerical-consistency review."}
     return {
-        "schema_version": "1.0", "mode": "manuscript", "source": Path(main["path"]).name,
+        "schema_version": "1.1", "mode": "manuscript", "source": Path(main["path"]).name,
         "si_source": Path(si["path"]).name if si else None,
-        "statistics": {"main_word_count": len(WORD.findall(text)),
-            "abstract_word_count": len(WORD.findall(abstract)) if abs_i is not None else None,
-            "abstract_detected": abs_i is not None, "figure_label_count": len(set(FIG.findall(text))),
-            "table_label_count": len(set(TABLE.findall(text))),
-            "equation_label_count": len(set(re.findall(r"\(\s*\d{1,3}\s*\)", text))),
-            "reference_entry_count": len(refs), "table_count": len(main["tables"])},
+        "statistics": stats,
+        "abstract_boundary_warning": warning,
         "si_cross_references": {"main_text_references": sorted(main_si), "si_labeled_items": sorted(actual_si),
             "missing_in_si": missing, "orphan_in_si": orphan, "si_supplied": si is not None},
         "duplicate_dois": duplicate_dois, "suspected_duplicate_references": duplicate_refs,
@@ -198,18 +394,23 @@ def manuscript_report(main, si):
         "issues": issues,
         "limitations": ["Text-only extraction cannot assess visual figure quality or scientific validity.",
             "SI matching is label-based and requires semantic confirmation.",
-            "Citation-order and numeric-consistency alerts are heuristics, not proof of error."]
+            "Citation-order and numeric-consistency alerts are heuristics, not proof of error.",
+            "The abstract boundary warning is a manual-review prompt, not a finding of manuscript error."]
     }
+
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--mode", choices=("proposal", "manuscript"), required=True)
     ap.add_argument("--main", type=Path, required=True)
     ap.add_argument("--si", type=Path)
+    ap.add_argument("--cover-letter", type=Path)
     ap.add_argument("--out-dir", type=Path)
     a = ap.parse_args()
     if a.mode == "proposal" and a.si: ap.error("--si is only supported in manuscript mode")
+    if a.mode == "proposal" and a.cover_letter: ap.error("--cover-letter is only supported in manuscript mode")
     if a.mode == "manuscript" and a.si and not a.si.is_file(): ap.error("SI DOCX not found: " + str(a.si))
+    if a.cover_letter and not a.cover_letter.is_file(): ap.error("Cover Letter DOCX not found: " + str(a.cover_letter))
     out = a.out_dir or a.main.parent / (a.main.stem + "_preflight")
     try:
         main_doc = read_docx(a.main)
@@ -219,12 +420,17 @@ def main():
             result = {"mode": "proposal", "source": a.main.name, "word_count": len(WORD.findall(main_doc["plain"])),
                 "paragraph_count": len(main_doc["paragraphs"]), "table_count": len(main_doc["tables"]),
                 "comments_count": len(main_doc["comments"]), "footnotes_count": len(main_doc["footnotes"]),
-                "publication_format_checks": "not_run_by_design"}
+                "publication_format_checks": "not_run_by_design", "issues": []}
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         si_doc = read_docx(a.si) if a.si else None
+        cl_doc = read_docx(a.cover_letter) if a.cover_letter else None
         if si_doc: (out / "extracted_si.md").write_text(render(si_doc, "supporting information"), encoding="utf-8")
+        if cl_doc: (out / "extracted_cover_letter.md").write_text(render(cl_doc, "cover letter", prefix="CL-P"), encoding="utf-8")
         report = manuscript_report(main_doc, si_doc)
+        report["cover_letter_supplied"] = cl_doc is not None
+        report["cover_letter_word_count"] = len(WORD.findall(cl_doc["plain"])) if cl_doc else 0
+        report["cover_letter_paragraph_count"] = len(cl_doc["paragraphs"]) if cl_doc else 0
         (out / "preflight_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(json.dumps({"output_dir": str(out), "issue_count": len(report["issues"]), "issues": report["issues"]}, ensure_ascii=False, indent=2))
         return 0

@@ -14,6 +14,12 @@ Replace prompts with verified evidence. Every document-specific defect must incl
 | Gate 4 — Contribution ceiling | L1 / L2 / L3 / L4 | [Rate L1/L2/L3 Strong/Partial/Absent; L4 Yes/No; highest substantiated tier] |
 | Overall decision | Proceed / Redesign before compute / Do not proceed as proposed | [Decisive reason and condition for changing the decision] |
 
+## Core Strengths
+
+| Strength | Evidence locator | Why it matters |
+|---|---|---|
+| [Specific scientific/methodological strength] | [Section / [P###] / Fig. / Table / Eq.] | [How it supports validity, reproducibility, or contribution] |
+
 ## 2. Proposal reconstructed as a testable study
 
 - **Research question:** [one sentence]
@@ -65,6 +71,12 @@ Replace prompts with verified evidence. Every document-specific defect must incl
 | Scientific decision | Reject as written / Major scientific revision / Minor scientific revision / Scientifically sound | [Decisive reason] |
 | Publication-workmanship state | Ready / Conditional / Not ready | [Narrative, SI, figures, references, journal compliance] |
 
+## Core Strengths
+
+| Strength | Evidence locator | Why it matters |
+|---|---|---|
+| [Specific demonstrated strength] | [Section / [P###] / Fig. / Table / Eq.] | [How it supports the claim or improves reliability] |
+
 ## 2. Claim–evidence alignment table
 
 | ID | Abstract / Conclusion claim (short quote) | Actual system and condition boundary | Evidence source (section, paragraph, figure/table, calculation) | Scope overreach? | Required correction |
@@ -95,15 +107,15 @@ Replace prompts with verified evidence. Every document-specific defect must incl
 
 ## 4. Mechanical preflight anomaly summary
 
-| Script field / alert | Reported result | Source-text verification | Review consequence |
+| Script field / alert | Reported result | Source-text verification | Disposition (TP / FP) | FP Root Cause | Review consequence |
 |---|---|---|---|
-| Main / Abstract words; figure/table/equation/reference counts | [JSON statistics] | Confirmed / Not confirmed / Not assessable | [Consequence or none] |
-| Figure first-citation order | [JSON issue(s)] | [Verify first occurrence] | [Editorial fix / none] |
-| Table first-citation order | [JSON issue(s)] | [Verify first occurrence] | [Editorial fix / none] |
-| Main-to-SI missing labels | [JSON missing_in_si] | [Check SI labels and content] | [Repair SI/callout] |
-| Orphan SI labels | [JSON orphan_in_si] | [Check truly uncited] | [Cite or remove] |
-| Duplicate DOI / suspected duplicate references | [JSON fields] | [Inspect reference entries] | [Deduplicate/verify] |
-| Abstract key-number prompts | [JSON numeric_consistency] | [Compare meaning, units, conditions, rounding] | [Correct discrepancy or document equivalence] |
+| Main / Abstract words; figure/table/equation/reference counts | [JSON statistics] | Confirmed / Not confirmed / Not assessable | TP / FP / N.A. | [Parser/source-structure cause or N.A.] | [Consequence or none] |
+| Figure first-citation order | [JSON issue(s)] | [Verify first occurrence] | TP / FP / N.A. | [Root cause or N.A.] | [Editorial fix / none] |
+| Table first-citation order | [JSON issue(s)] | [Verify first occurrence] | TP / FP / N.A. | [Root cause or N.A.] | [Editorial fix / none] |
+| Main-to-SI missing labels | [JSON missing_in_si] | [Check SI labels and content] | TP / FP / N.A. | [Root cause or N.A.] | [Repair SI/callout or none] |
+| Orphan SI labels | [JSON orphan_in_si] | [Check truly uncited] | TP / FP / N.A. | [Root cause or N.A.] | [Cite/remove or none] |
+| Duplicate DOI / suspected duplicate references | [JSON fields] | [Inspect reference entries] | TP / FP / N.A. | [Root cause or N.A.] | [Deduplicate/verify or none] |
+| Abstract key-number prompts | [JSON numeric_consistency] | [Compare meaning, units, conditions, rounding] | TP / FP / N.A. | [Root cause or N.A.] | [Correct discrepancy or document equivalence] |
 
 ## 5. Track B — Publication workmanship (Mode 2 only)
 
@@ -118,6 +130,9 @@ Replace prompts with verified evidence. Every document-specific defect must incl
 
 ### References and journal compliance
 [Reference order/duplicates/DOIs/style; target-journal limits and declarations where applicable.]
+
+### Cover Letter Consistency Check
+[When supplied: compare claims against Abstract/Conclusion, flag scope inflation and unfulfilled selling points, and verify numerical/methodological consistency. When absent: Not applicable.]
 
 ## 6. Severity-graded issues and dual-path corrections
 

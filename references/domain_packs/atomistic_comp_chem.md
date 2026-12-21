@@ -50,3 +50,32 @@ Use this pack with the four-gate core framework. For every applicable method, re
 - Can the conclusion be narrowed to a defensible system/condition boundary if additional computation is not performed?
 
 Every **Blocker/Major** derived from this pack must still provide both Path A (specific additional calculation/benchmark/sensitivity analysis) and Path B (precise narrowing of the claim).
+
+## 5. Charge state, pKa, and charge-partition sensitivity
+
+| Review dimension | Typical trap | Must-check evidence |
+|---|---|---|
+| Protonation state and pH | Modeling a single neutral/protonated structure without showing that it is populated at the stated solution pH or electrochemical condition. | Relevant pKa values and provenance; pH/chemical-potential window; plausible protonation/tautomer states and their relative free energies; sensitivity of adsorption, barriers, and mechanism to charge state. |
+| Atomic charge partition | Treating Hirshfeld, Bader, DDEC, or another partition as a unique observable and building a mechanism on a small charge difference. | State the charge-partition scheme and implementation; compare defensible schemes where charge transfer is central; report sensitivity and avoid interpreting partition-dependent charges as directly measured oxidation states. |
+
+## 6. Facet anisotropy and model-to-material extrapolation
+
+- A result for an ideal low-index single-crystal facet (for example, Zn(002)) does not by itself establish behavior for a polycrystalline electrode, rough surface, defect-rich material, or heterogeneous catalyst.
+- Check the modeled termination, reconstruction, defect/step density, surface coverage, crystallographic texture, and facet distribution against the real material being discussed.
+- Require an explicit bridge: evidence for facet prevalence/texture, a multi-facet comparison, a justified descriptor that transfers across facets, or a conclusion limited to the ideal facet.
+- Do not elevate facet-specific adsorption or stability into a universal electrode/catalyst mechanism without accounting for surface heterogeneity and operating-condition-dependent reconstruction/passivation.
+
+## 7. Thermodynamic free energy versus short-time MD residence
+
+- A species or configuration persisting for tens of picoseconds in a short MD trajectory is a kinetic observation under that trajectory's initial conditions, not proof of a thermodynamic free-energy minimum.
+- Check equilibration, independent initial configurations/replicas, trajectory length relative to transition times, autocorrelation, state definitions, and whether transitions were observed in both directions.
+- Thermodynamic preference requires a defensible free-energy calculation or equilibrium sampling (for example, converged PMF/umbrella sampling, metadynamics with convergence evidence, or a justified ensemble population analysis).
+- If only short-time residence is available, describe it as transient kinetic persistence and state that equilibrium stability/free-energy ordering has not been established.
+
+## 8. Representativeness of MLIP production-trajectory audits
+
+| Review dimension | Typical trap | Must-check evidence |
+|---|---|---|
+| Audited-frame fraction and coverage | Validating a handful of convenient snapshots and describing the full production trajectory as “100% all-atom validated.” | Number of DFT-audited frames divided by total production frames; temporal and structural sampling strategy; coverage of coordination, defects, adsorbates, transition regions, and rare configurations; clarify that only sampled frames were directly checked. |
+| Per-element force error | Reporting only aggregate force RMSE, allowing high errors on light or mechanistically important elements to be hidden by abundant heavier atoms. | Force RMSE and error distributions split by chemical element; include light and key reactive elements explicitly; report sample counts, high-percentile/max errors, and errors on mechanism-critical configurations. |
+| Production-distribution shift | Auditing only training-like equilibrium structures while production explores different temperatures, phases, or interfaces. | Compare training/validation/audit/production distributions; OOD or uncertainty flags; targeted DFT checks on rare/high-uncertainty frames; report uncovered regions and reject unsupported extrapolation. |

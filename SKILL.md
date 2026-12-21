@@ -14,7 +14,7 @@ description: >-
 
 Act as a demanding but constructive reviewer of theory-, simulation-, computation-, and model-driven research. Determine (a) whether the central claim can be scientifically supported and (b) what contribution level the work actually reaches. Do not confuse a feasible project with an important one, or polished writing with sound science.
 
-The review applies to theoretical derivations, atomistic and electronic-structure calculations, molecular dynamics, machine-learning models, statistical modeling, thermodynamics, microkinetics, continuum models, and multiscale frameworks. Load a relevant domain pack when available; domain packs refine the checks but never override the general principles.
+The review applies to theoretical derivations, atomistic and electronic-structure calculations, molecular dynamics, machine-learning models, statistical modeling, thermodynamics, microkinetics, continuum models, and multiscale frameworks. Load domain packs automatically from the methods used. Load one or more packs when methods are combined: `atomistic_comp_chem.md` for DFT/MD/MLIP/atomistic models; `stats_meta_uq.md` for Bayesian inference, MCMC, meta-analysis, survival/censoring, observational causal synthesis, sensitivity analysis, or formal UQ. Load every applicable pack; one pack never substitutes for another, and domain packs never override the general principles.
 
 ## 2. Mode routing
 
@@ -36,10 +36,12 @@ Trigger when the user asks for a pre-submission review, manuscript audit, journa
 - Run the mechanical preflight **before** deep scientific review. For a DOCX main file:
 
   ```bash
-  python scripts/docx_preflight.py --mode manuscript --main <main.docx> [--si <si.docx>] [--out-dir <dir>]
+  python scripts/docx_preflight.py --mode manuscript --main <main.docx> [--si <si.docx>] [--cover-letter <cover-letter.docx>] [--out-dir <dir>]
   ```
 
-- Read `extracted_main.md`, `extracted_si.md` when available, and `preflight_report.json`. Use the JSON to locate mechanical anomalies, but verify each anomaly against the extracted text before criticizing it.
+- Treat the formal submission bundle as **Main + SI + optional Cover Letter**. When a Cover Letter is supplied, run `--cover-letter` and read `extracted_cover_letter.md`.
+- Before citing `preflight_report.json`, audit Abstract word/paragraph counts and `abstract_boundary_warning`; inspect extracted text to ensure Keywords, Introduction, Results, and body text were not swallowed into the Abstract. Classify each alert as true positive (TP), false positive (FP), or not assessable; record the FP root cause and corrected interpretation.
+- Verify every anomaly against source text. JSON is a locator and consistency aid, not a scientific verdict; never repeat unverified counts or escalate an alert automatically.
 - Conduct two independent tracks: **Track A — Scientific four-gate review** and **Track B — Publication workmanship**. Report them separately so editorial polish cannot mask scientific defects.
 - If no DOCX is supplied, perform both review tracks from the supplied manuscript text/files; state that automated DOCX preflight was not run.
 
@@ -97,13 +99,19 @@ Mode 1 must include a **Stop-loss risk list** and **Must-fix before compute** li
 
 ### Mode 2 — two-track manuscript review
 
-Use `references/mode2_manuscript_rubric.md`.
+Use `references/mode2_manuscript_rubric.md`. The reviewed submission package is **Main + SI + optional Cover Letter**; a supplied Cover Letter is part of the audit, not an administrative afterthought.
 
 **Track A — scientific gates:** decompose Abstract and Conclusion claims; align scope to evidence; audit convergence and self-criticism; quantify the impact of simplifications; include serious counterexamples; distinguish explanation of known behavior from prediction of unknown behavior; rate actual L1–L4 contribution.
 
 **Track B — publication workmanship:** review narrative closure, main-text/SI integrity, figure/table self-containment, and reference/format compliance. Editorial items belong only here and must never be mistaken for scientific defects.
 
 The report must include a claim-evidence alignment table and a mechanical-preflight anomaly summary that directly reflects the JSON output. A preflight warning is not automatically a scientific Blocker.
+
+## 5.1 Positive calibration and SI reading strategy
+
+**Zero-Blocker validity:** a scientifically sound paper may legitimately receive zero Blockers (and zero Major issues). Never promote a Minor item, preference, or speculative extension to Major merely to appear demanding. Report evidence-based Core Strengths. Distinguish author-acknowledged limitations/future directions from reviewer-required changes; a limitation is a defect only when it directly undermines the central claim, invalidates the inference, or makes the stated scope misleading.
+
+**Long SI:** first scan the SI table of contents and complete figure/table inventory. Then deep-read sections cited by the Main, plus methods, convergence/error-budget, sampling, statistics/UQ, and validation sections. Follow relevant cross-references; avoid an unstructured linear read that risks context truncation.
 
 ## 6. Citation and evidence discipline
 
