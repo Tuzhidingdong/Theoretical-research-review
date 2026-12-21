@@ -108,3 +108,56 @@ python scripts/docx_preflight.py --mode manuscript --main tests/fixtures/sample_
 - [ ] Zero-Blocker review is explicitly valid; no severity inflation. Author-stated limitations are not required revisions unless they directly undermine the core claim.
 - [ ] Long SI workflow starts with contents and figure/table inventory, then targeted deep reading of Main-cited and methods/error/statistics sections.
 - [ ] Mode 2 package is Main + SI + optional Cover Letter; supplied Cover Letter receives a consistency audit against Abstract and Conclusion.
+
+## 9. v2.0 — Two-Pass depth and anti-boilerplate acceptance red lines
+
+### 9.1 Mandatory Two-Pass execution for both modes
+
+- [ ] Mode 1 and Mode 2 cannot produce a final report directly from source material; both first complete a physically separated Pass 1 and save a review-specific artifact named exactly \`pass1_deep_audit.md\`.
+- [ ] Repository \`references/pass1_deep_audit.md\` is the canonical template/protocol; it is not mistaken for the completed per-review artifact.
+- [ ] Step 1 runs the unchanged \`scripts/docx_preflight.py\` whenever DOCX input is supplied. Mode 1 uses proposal extraction mode; Mode 2 uses manuscript mode and reads the Main + SI + optional Cover Letter bundle.
+- [ ] Mode 2 preflight alerts are verified against extracted/source text and classified TP / FP / not assessable; each FP has a recorded parser/document-structure root cause. A preflight alert alone never creates a scientific Blocker/Major.
+- [ ] If no DOCX is supplied, the report explicitly states that automated preflight was not run; no preflight result is fabricated.
+- [ ] Pass 1 loads \`references/pass1_deep_audit.md\` and all applicable domain packs, completes all four forced interrogations, and is saved before any Pass 2 synthesis.
+- [ ] Pass 1 contains no formatting, layout, reference-style, language-polishing, claim-overstatement, Title/Abstract/Conclusion/Cover Letter wording, or final severity/report comments.
+- [ ] Pass 2 reads the saved Pass 1 artifact and preflight self-audit before loading the corresponding Mode 1/Mode 2 rubric and \`references/output_templates.md\`.
+- [ ] \`scripts/docx_preflight.py\` remains unchanged; the existing eight unit-test regressions and real 8 MB manuscript acceptance remain in scope as a no-regression requirement.
+
+### 9.2 Four forced Pass 1 artifacts
+
+- [ ] **Table 1 — Physics & Math Ledger** contains the prescribed five columns: core model/scale; conservation and boundary closure; omitted physical/statistical terms; order-of-magnitude estimate of whether/how the omission flips the core conclusion; and internal contradiction scan (total sample vs subset, dominant energy term vs mechanism, model failure/rank reversal vs conclusion).
+- [ ] Table 1 explicitly labels an omission \`Non-flipping\` whenever it cannot change the central ranking/causal/qualitative conclusion. Such a finding is ineligible for Major.
+- [ ] A \`Not assessable\` item states what minimum analysis is needed and is not automatically treated as Major.
+- [ ] **Table 2 — L1 Betting Ticket Test** distinguishes a genuinely prior prediction from post-hoc explanation; specifies an external observable, unit, system/condition window, and exact falsification condition; assigns \`Substantive\` or \`Hollow\`.
+- [ ] If L1 is Hollow, **Minimum-Cost Bet** proposes 1–2 concrete untested systems or counterintuitive conditions, quantitative predicted outcomes, cheapest feasible calculations, and external kill criteria.
+- [ ] **Table 3 — L2 Stranger-Takeaway Test** answers all three mandatory questions: (1) zero-retuning portability to a different system; (2) small-sample/overfit/circularity and independent holdout/negative controls; (3) quantitative failure/expiry boundary.
+- [ ] **Table 4 — L3 Steelman Rival Test** constructs the strongest alternative that can explain the same data, states whether the original paper supplies genuinely discriminating evidence, and assigns \`Eliminates Rival\` or \`Plausible Story Only\`.
+- [ ] A mechanism supported only by “consistency with observations” is \`Plausible Story Only\`, not full L3.
+- [ ] Mode 1 fills Pass 1 ex-ante: unexecuted work is Planned / Unknown / Not assessable and L1/L2/L3 evaluate the **expected design ceiling**. Mode 2 fills Pass 1 ex-post from actual Main + SI evidence.
+
+### 9.3 Pass 1 as the sole source of scientific Blocker/Major
+
+- [ ] Every Blocker/Scientific Major cites a specific Pass 1 table and row plus the source-document locator.
+- [ ] Every Major passes the **Magnitude-to-Flip Rule**: it states the affected observable/ranking, current separation/effect size, plausible error or omitted-term magnitude, and the explicit path by which the central conclusion flips.
+- [ ] Generic missing k-point/cutoff convergence, three MD replicas, or more conditions is not a Major without a quantified flip path.
+- [ ] A \`Non-flipping\` finding cannot be elevated to Major; an unquantified \`Not assessable\` finding cannot be elevated to Major.
+- [ ] Zero Blockers/Majors is accepted when supported by evidence; there is no quota to fill.
+
+### 9.4 Anti-boilerplate and correction-path locks
+
+- [ ] All Title / Abstract / Main Text / Conclusion / Cover Letter scope/wording overreach is consolidated into at most one \`Claim-Scope Calibration\` issue with every location and one unified calibration rule.
+- [ ] Wording-only overreach is never split into multiple Scientific Major items and never consumes a Major slot.
+- [ ] Every Blocker/Major includes Path A (specific evidence/calculation and acceptance criterion) and Path B (exact narrowed claim boundary).
+- [ ] Every Path B includes a distinct mandatory \`Ceiling Cost:\` line stating which L1/L2/L3 contribution is lost/retained and whether the paper/project falls to L4 without the core evidence.
+- [ ] Mode 1 contains no Claim-Scope Calibration or publication-workmanship issue; Mode 2 uses a separate consolidated Claim-Scope Calibration section.
+
+### 9.5 Report depth and ceiling-upgrade roadmap
+
+- [ ] Template A and Template B summarize L1, L2, and L3 using the actual Pass 1 Betting Ticket, Stranger-Takeaway, and Steelman Rival results—not only \`Absent / Partial / Yes\` labels.
+- [ ] Each report identifies the nearest L1/L2/L3 contribution track, supported by Pass 1 evidence.
+- [ ] Each report includes a separate **Ceiling Upgrade Roadmap** with 1–2 highest-value decisive calculations/analyses, exact design/comparison, discriminating outcome/threshold, and explicit contribution-tier lift if successful.
+- [ ] The Mode 1 roadmap raises the *expected design ceiling*; the Mode 2 roadmap raises the *substantiated manuscript contribution*.
+- [ ] \`Core Scientific Issues (Blocker / Major)\` and \`Claim-Scope Calibration (Consolidated)\` are physically separate sections/tables. Only Pass 1 scientific findings enter the former.
+- [ ] Cross-references to \`references/pass1_deep_audit.md\`, both mode rubrics, \`references/output_templates.md\`, domain packs, and the unchanged preflight script resolve to existing paths.
+- [ ] \`README.md\` describes the Two-Pass architecture and the review-specific Pass 1 artifact.
+- [ ] \`python -m unittest discover -s tests -v\` passes; the existing eight preflight unit tests remain green.
