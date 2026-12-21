@@ -122,4 +122,27 @@ def transport_timescale(D_m2_s, L_m=None, t_s=None, j_A_m2=None, c_mol_m3=None, 
             elif current is not None: note="j_lim is zero; j/j_lim is undefined"
     elif current is not None: note="c_mol_m3 is required for j_lim and j/j_lim"
     return {"input":{"D_m2_s":D_m2_s,"L_m":L_m,"t_s":t_s,"j_A_m2":j_A_m2,"c_mol_m3":c_mol_m3,"z":z},
-      
+      "formula":"tau_D = L^2/(2D); diffusion_length = sqrt(2Dt); j_lim = z*F*D*c/L",
+      "units":{"D_m2_s":"m^2 s^-1","L_m":"m","t_s":"s","tau_D":"s","diffusion_length":"m","j_A_m2":"A m^-2","c_mol_m3":"mol m^-3","j_lim":"A m^-2","F":"C mol^-1"},
+      "result":{"tau_D_s":tau,"diffusion_length_m":length,"j_lim_A_m2":jlim,"current_density_abs_A_m2":current,"j_over_j_lim":ratio,"current_exceeds_diffusion_limit":exceeds,"j_lim_not_computed_reason":note},
+      "interpretation":"Optional inputs are not silently inferred; missing quantities are identified in the result."}
+
+def dof_overfit_check(n_samples,n_params,n_holdout=0,n_negative=0):
+    vals={"n_samples":n_samples,"n_params":n_params,"n_holdout":n_holdout,"n_negative":n_negative}
+    for k,v in vals.items():
+        if isinstance(v,bool) or not isinstance(v,int) or v<0: raise QuantAuditError("%s must be a non-negative integer"%k)
+    if n_samples<=0: raise QuantAuditError("n_samples must be positive")
+    dof=n_samples-n_params; reasons=[]
+    if dof<=0: reasons.append("non-positive residual degrees of freedom")
+    if n_holdout==0: reasons.append("no independent holdout validation samples")
+    if n_negative==0: reasons.append("no negative/control cases")
+    if reasons: risk="HIGH_CIRCULARITY_RISK"
+    else:
+        floor=max(5,math.ceil(.2*n_samples))
+        if n_holdout<floor or n_negative<5 or dof<max(3,n_params):
+            risk="MODERATE"
+            if n_holdout<floor: reasons.append("holdout below max(5, 20% of samples)")
+            if n_negative<5: reasons.append("fewer than five negative/control cases")
+            if dof<max(3,n_params): reasons.append("limited residual degrees of freedom")
+        else: risk="LOW"; reasons.append("holdout, negative controls and residual degrees of freedom meet heuristic floors")
+    return {"input":vals,"formula":"dof = n_samples - n_params","units":{"counts":"count","dof":"count"},"result":{"dof":dof,"risk_level":risk,"risk_reasons":reasons,"heuristic_thresholds":{"ho
