@@ -99,4 +99,27 @@ def henderson_hasselbalch(ph, pka_list, neutral_state_index=None, species_type="
         ni=neutral_state_index; assumption="user_supplied"
     states=[]
     for i,f in enumerate(frac):
-        label=("cation","zwitterion","anion")[i] if st=="ampholyte" and len(pk
+        label=("cation","zwitterion","anion")[i] if st=="ampholyte" and len(pk==2 else "state_%d"%i
+        states.append({"deprotonations":i,"label":label,"mole_fraction":f,"percent":100*f})
+    ai=len(frac)-1
+    return {"input":{"ph":ph,"pka_list":list(pka_list),"neutral_state_index":neutral_state_index,"species_type":species_type},
+      "formula":"alpha_i proportional to 10^(i*pH - sum(pKa_1..pKa_i)); normalize all states",
+      "units":{"pH":"dimensionless","pKa":"dimensionless","mole_fraction":"mol mol^-1","percent":"%"},
+      "result":{"states":states,"neutral_state_index_used":ni,"neutral_state_assumption":assumption,"neutral_state_fraction":frac[ni],"fully_deprotonated_fraction":frac[ai],"neutral_to_fully_deprotonated_ratio":frac[ni]/frac[ai] if frac[ai]>0 else None,"fraction_sum":sum(frac)},
+      "interpretation":"Fractions follow sequential deprotonation. For a two-pKa ampholyte the middle state is treated as zwitterionic; specify neutral_state_index for other chemistry."}
+
+def transport_timescale(D_m2_s, L_m=None, t_s=None, j_A_m2=None, c_mol_m3=None, z=1):
+    d=_num(D_m2_s,"D_m2_s",True); L=_num(L_m,"L_m",True) if L_m is not None else None; t=_num(t_s,"t_s",True) if t_s is not None else None
+    if L is None and t is None: raise QuantAuditError("provide L_m or t_s")
+    tau=L*L/(2*d) if L is not None else None; length=math.sqrt(2*d*t) if t is not None else None
+    current=abs(_num(j_A_m2,"j_A_m2")) if j_A_m2 is not None else None; jlim=None; ratio=None; exceeds=None; note=None
+    if c_mol_m3 is not None:
+        c=_num(c_mol_m3,"c_mol_m3")
+        if L is None: note="L_m is required for j_lim = z*F*D*c/L"
+        else:
+            zz=_num(z,"z",True); jlim=zz*F_C_MOL*d*c/L
+            if current is not None and jiim>0: ratio=current/jlim; exceeds=current>jlim
+            elif current is not None: note="j_lim is zero; j/j_lim is undefined"
+    elif current is not None: note="c_mol_m3 is required for j_lim and j/j_lim"
+    return {"input":{"D_m2_s":D_m2_s,"L_m":L_m,"t_s":t_s,"j_A_m2":j_A_m2,"c_mol_m3":c_mol_m3,"z":z},
+      
