@@ -99,6 +99,18 @@ class LiteratureGroundingTests(unittest.TestCase):
             self.assertTrue(json_path.exists())
             self.assertTrue(markdown_path.exists())
 
+    def test_real_network_failure_is_recorded_as_offline_not_unresolved(self):
+        import urllib.error
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "extracted_main.md").write_text("[P004] DOI 10.4444/network-down.", encoding="utf-8")
+            with patch.object(lit_grounding.urllib.request, "urlopen", side_effect=urllib.error.URLError("no network")):
+                evidence, _, _ = lit_grounding.run_grounding(root)
+        self.assertEqual(evidence["api_status"]["openalex"]["status"], "offline")
+        self.assertEqual(evidence["api_status"]["crossref"]["status"], "offline")
+        self.assertEqual(evidence["citation_audit"]["records"][0]["resolution_status"], "offline")
+        self.assertEqual(evidence["citation_audit"]["unresolved_dois"], [])
+
     def test_json_and_markdown_outputs_have_required_sections(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
