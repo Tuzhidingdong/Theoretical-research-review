@@ -136,6 +136,7 @@ def main():
                ("References", "Heading1"), ("[1] Benchmark methods paper. DOI: 10.5555/methods.2026.001", None)]
     build("sample_good_manuscript.docx", good_ms)
     good_si = [("Supporting Information", "Title"), ("Section S1. Sampling and convergence details.", "Heading2"),
+               ("Section S9. An unreferenced structural section.", "Heading2"),
                ("Figure S1. Independent configuration set.", "Heading2"), ("Table S1. Force and energy error budget.", "Heading2")]
     build("sample_good_si.docx", good_si)
     good_cl = [("Dear Editor", None), ("We submit a study of a bounded descriptor for water orientation at two modeled aqueous Zn surface motifs.", None),

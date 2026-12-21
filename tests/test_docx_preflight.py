@@ -7,6 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(ROOT / "scripts"))
+from docx_preflight import reference_entries, values
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
 SCRIPT = ROOT / "scripts" / "docx_preflight.py"
@@ -70,6 +73,70 @@ class DocxPreflightPhase2Tests(unittest.TestCase):
         extracted = (out / "extracted_main.md").read_text(encoding="utf-8")
         self.assertEqual(extracted.count("[Comment #0]"), 1)
         self.assertNotIn("## Comments", extracted)
+
+
+    def test_back_matter_boundaries_without_heading_styles(self):
+        def paragraph(text, level=None):
+            return {"text": text, "level": level}
+
+        first = "[1] A. Author et al. Title. J. Chem. Phys. 2020, 152, 123456."
+        second = "[2] B. Author. Journal paper. DOI: 10.1000/example.2021"
+        headings = [
+            "Figures", "Figure Captions", "Tables", "Table Captions",
+            "Table of Contents", "TOC", "Acknowledgements", "Acknowledgments",
+            "Funding", "Author Contributions", "Competing Interests",
+            "Supporting Information", "Appendix A",
+        ]
+        cases = [
+            ([paragraph("References"), paragraph(first), paragraph(second),
+              paragraph("Figures"), paragraph("Figure 1. Main figure caption")], [first, second]),
+            ([paragraph("References"), paragraph(first), paragraph("Figure Captions"),
+              paragraph("Figure 1. Caption text")], [first]),
+            ([paragraph("References"), paragraph(first), paragraph("Table of Contents"),
+              paragraph("1. Introduction"), paragraph("2. Results")], [first]),
+            ([paragraph("References"), paragraph("Fig. 2. Caption starts immediately")], []),
+            ([paragraph("References"), paragraph(first), paragraph("DOI: 10.5555/continuation"),
+              paragraph("123–130"), paragraph("Figure 3. Caption")],
+             [first + " DOI: 10.5555/continuation 123–130"]),
+            ([paragraph("References"), paragraph(first), paragraph("An unrelated note"),
+              paragraph("A second unrelated note"), paragraph(second)], [first]),
+            ([paragraph("References"), paragraph(first), paragraph("A single continuation paragraph"),
+              paragraph(second)], [first, second]),
+        ]
+        cases.extend(
+            ([paragraph("References"), paragraph(first), paragraph(heading)], [first])
+            for heading in headings
+        )
+        cases.extend(
+            ([paragraph("References"), paragraph(first), paragraph(caption)], [first])
+            for caption in ("Figure 7. caption", "Fig. 8. caption", "Table 2. caption")
+        )
+        for paragraphs, expected in cases:
+            with self.subTest(paragraphs=[p["text"] for p in paragraphs]):
+                self.assertEqual(reference_entries(paragraphs), expected)
+
+    def test_numeric_values_cover_common_scientific_units(self):
+        extracted = values(
+            "2 × 10^3; 3x10-4 eV; 1.2 × 10⁻³ eV; 2.5 Å; "
+            "10 ps; 2 h; 5 g cm-3; 0.25 eV; 40%"
+        )
+        self.assertEqual(len(extracted), 9)
+        self.assertIn("2×10^3", extracted)
+        self.assertIn("3x10-4ev", extracted)
+        self.assertIn("1.2×10⁻³ev", extracted)
+        self.assertIn("2.5å", extracted)
+        self.assertIn("10ps", extracted)
+        self.assertIn("2h", extracted)
+        self.assertIn("5gcm-3", extracted)
+
+    def test_structural_si_sections_are_informational_not_object_orphans(self):
+        out, _ = self.run_cli(FIXTURES / "sample_good_manuscript.docx", "--si", FIXTURES / "sample_good_si.docx")
+        report = json.loads((out / "preflight_report.json").read_text(encoding="utf-8"))
+        xrefs = report["si_cross_references"]
+        self.assertTrue(xrefs["section_orphan_as_info"])
+        self.assertIn("Section S9", xrefs["orphan_sections_in_si"])
+        self.assertEqual(xrefs["missing_in_si"], [])
+        self.assertEqual(xrefs["orphan_in_si"], [])
 
 
 if __name__ == "__main__":

@@ -17,7 +17,11 @@ def mq(tag): return M + tag
 
 WORD = re.compile(r"\b[\w’'-]+\b", re.UNICODE)
 DOI = re.compile(r"\b10\.\d{4,9}/[-._;()/:A-Z0-9]+", re.I)
-VALUE = re.compile(r"(?<![\w.])[-+]?\d+(?:\.\d+)?\s*(?:×\s*10\s*\^?\s*[-+]?\d+|eV|meV|kJ\s*/\s*mol|kcal\s*/\s*mol|%|K|GPa|MPa|nm|μm|um)(?=$|[^\w])", re.I)
+VALUE = re.compile(
+    r"(?<![\w.])[-+]?\d+(?:\.\d+)?\s*"
+    r"(?:(?:[×x]\s*10\s*(?:\^?\s*[-+]?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+))\s*(?:eV|meV|kJ\s*/\s*mol|kcal\s*/\s*mol|%|K|GPa|MPa|nm|μm|um|Å|ps|h|g\s*cm(?:\s*\^?\s*[-−]?3|⁻³))?|"
+    r"(?:eV|meV|kJ\s*/\s*mol|kcal\s*/\s*mol|%|K|GPa|MPa|nm|μm|um|Å|ps|h|g\s*cm(?:\s*\^?\s*[-−]?3|⁻³)))"
+    r"(?=$|[^\w])", re.I)
 KIND_PATTERN = re.compile(
     r"\b(?P<supp>Supplementary\s+)?(?P<kind>Figures?|Figs?\.?|Tables?|Sections?|Notes?)\s+"
     r"(?P<items>S?\d+[a-z]?(?:\s*(?:,|;|and|&|to|[-–—])\s*S?\d+[a-z]?|\s*[-–—]\s*[a-z])*)", re.I)
@@ -319,21 +323,85 @@ def abstract_section(paras):
     return start, "\n".join(collected), indexes
 
 
+REFERENCE_BACKMATTER = re.compile(
+    r"^(?:Figures?|Figure\s+Captions?|Tables?|Table\s+Captions?|Table\s+of\s+Contents|TOC|"
+    r"Acknowledgements?|Acknowledgments?|Funding|Author\s+Contributions|Competing\s+Interests|"
+    r"Supporting\s+Information|Appendix)\b", re.I)
+REFERENCE_CAPTION = re.compile(r"^(?:Figure|Fig\.?|Table)\s+\d+\b", re.I)
+REFERENCE_NUMBERED = re.compile(
+    r"^(?:\[\s*\d{1,3}\s*\]|\d{1,3}[.)])\s*(?P<payload>\S.*)$")
+REFERENCE_AUTHOR_YEAR = re.compile(
+    r"^(?:(?:[A-Z]\.\s*){1,3})?[A-ZÀ-ÖØ-Þ][A-Za-zÀ-ÖØ-öø-ÿ’'-]+"
+    r"(?:,\s*[A-Z](?:\.\s*[A-Z])?\.?)?(?:\s+et\s+al\.?)?,?\s*"
+    r"\(?\s*(?:19|20)\d{2}[a-z]?\s*\)?\b", re.I)
+REFERENCE_JOURNAL_VOLUME_PAGE = re.compile(
+    r"\b(?:19|20)\d{2}\s*,?\s*\d{1,4}\s*,\s*\d{1,7}(?:\s*[-–—]\s*\d{1,7})?\b")
+REFERENCE_DOI_ONLY = re.compile(
+    r"^(?:(?:doi\s*:\s*)|(?:https?://(?:dx\.)?doi\.org/))?"
+    r"10\.\d{4,9}/[-._;()/:A-Z0-9]+[.,;:]?$", re.I)
+REFERENCE_PAGE_ONLY = re.compile(
+    r"^(?:pp?\.?\s*)?\d{1,6}(?:\s*[-–—]\s*\d{1,6})?[.,;]?$", re.I)
+
+
+def _is_reference_entry(text):
+    """Recognize common numbered, author-year, and journal/DOI reference forms."""
+    numbered = REFERENCE_NUMBERED.match(text)
+    if numbered:
+        payload = numbered.group("payload")
+        if (len(payload) >= 16 or DOI.search(payload)
+                or re.search(r"\b(?:19|20)\d{2}\b", payload)):
+            return True
+    return bool(
+        REFERENCE_AUTHOR_YEAR.match(text)
+        or (REFERENCE_JOURNAL_VOLUME_PAGE.search(text) and len(text) >= 24)
+        or (DOI.search(text) and len(text) >= 45)
+    )
+
+
+def _is_short_reference_continuation(text):
+    """Recognize DOI-only and page-only paragraphs belonging to the prior entry."""
+    return bool(REFERENCE_DOI_ONLY.match(text) or REFERENCE_PAGE_ONLY.match(text))
+
+
 def reference_entries(paras):
+    """Collect reference paragraphs and stop robustly at back matter."""
     in_refs = False
     refs = []
+    unmatched_streak = 0
     for p in paras:
         s = p["text"].strip()
-        if not s: continue
+        if not s:
+            continue
         if re.match(r"^(?:References|Bibliography)\s*:?$", s, re.I):
             in_refs = True
+            unmatched_streak = 0
             continue
-        if not in_refs: continue
-        if p["level"] is not None and not re.match(r"^\[?\d{1,3}[.)\]]\s+", s):
-            break
-        refs.append(s)
-    return refs
+        if not in_refs:
+            continue
 
+        # Back-matter headings and explicit caption labels are boundaries even
+        # when Word reports no Heading style for the paragraph.
+        if REFERENCE_BACKMATTER.match(s) or REFERENCE_CAPTION.match(s):
+            break
+
+        if _is_reference_entry(s):
+            refs.append(s)
+            unmatched_streak = 0
+            continue
+
+        if _is_short_reference_continuation(s) and refs:
+            refs[-1] += " " + s
+            unmatched_streak = 0
+            continue
+
+        # Retain the prior Heading-style boundary as an additional strong cue.
+        if p.get("level") is not None:
+            break
+
+        unmatched_streak += 1
+        if unmatched_streak >= 2:
+            break
+    return refs
 
 def manuscript_report(main, si):
     paras, text = main["paragraphs"], main["plain"]
@@ -343,11 +411,15 @@ def manuscript_report(main, si):
     excluded = set(abstract_indexes)
     body = "\n".join(p["text"] for i,p in enumerate(paras) if i not in excluded and (con_i is None or i < con_i))
     issues = [x for x in (unique_order(text, figure_numbers, "Figure"), unique_order(text, table_numbers, "Table")) if x]
-    main_si = extract_labels(text)
+    main_si = {x for x in extract_labels(text) if x.split()[-1].startswith("S")}
     actual_si = si_labels(si["plain"]) if si else set()
-    main_si = {x for x in main_si if x.split()[-1].startswith("S")}
-    missing = sorted(main_si - actual_si) if si else []
-    orphan = sorted(actual_si - main_si) if si else []
+    main_sections = {x for x in main_si if x.startswith("Section ")}
+    main_objects = main_si - main_sections
+    actual_sections = {x for x in actual_si if x.startswith("Section ")}
+    actual_objects = actual_si - actual_sections
+    missing = sorted(main_objects - actual_objects) if si else []
+    orphan = sorted(actual_objects - main_objects) if si else []
+    orphan_sections = sorted(actual_sections - main_sections) if si else []
     if missing: issues.append({"type": "missing_si_items", "severity": "warning", "items": missing})
     if orphan: issues.append({"type": "orphan_si_items", "severity": "info", "items": orphan})
     refs = reference_entries(paras)
@@ -386,6 +458,8 @@ def manuscript_report(main, si):
         "statistics": stats,
         "abstract_boundary_warning": warning,
         "si_cross_references": {"main_text_references": sorted(main_si), "si_labeled_items": sorted(actual_si),
+            "main_text_section_references": sorted(main_sections), "si_labeled_sections": sorted(actual_sections),
+            "orphan_sections_in_si": orphan_sections, "section_orphan_as_info": True,
             "missing_in_si": missing, "orphan_in_si": orphan, "si_supplied": si is not None},
         "duplicate_dois": duplicate_dois, "suspected_duplicate_references": duplicate_refs,
         "numeric_consistency": {"abstract_values": sorted(av), "values_repeated_in_body_or_conclusion": sorted(av & (bv | cv)),
