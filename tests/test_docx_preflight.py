@@ -7,12 +7,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(ROOT / "scripts"))
-from docx_preflight import reference_entries, values
-
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
 SCRIPT = ROOT / "scripts" / "docx_preflight.py"
+
+sys.path.insert(0, str(ROOT / "scripts"))
+from docx_preflight import reference_entries, values
 
 
 class DocxPreflightPhase2Tests(unittest.TestCase):
