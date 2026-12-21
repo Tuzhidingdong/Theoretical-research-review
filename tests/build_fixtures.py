@@ -85,8 +85,8 @@ def main():
     ]
     build("sample_bad_proposal.docx", proposal,
           tables=[[["Parameter", "Value"], ["solvent", "fitted to target"]]],
-          comments=[("Please clarify the validation plan.", 0)],
-          footnotes=[("Illustrative footnote.", 1)])
+          comments=[(0, "Please clarify the validation plan.")],
+          footnotes=[(1, "Illustrative footnote.")])
     manuscript = [
         ("A universal mechanism for aqueous catalysis", "Title"),
         ("Abstract", "Heading1"),
