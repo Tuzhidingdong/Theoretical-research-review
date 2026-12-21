@@ -158,10 +158,29 @@ def main():
                ("Supplementary Figure 2. Additional configurations.", None), ("Supplementary Figure 3. Convergence.", None),
                ("Supplementary Table 1. Parameter values.", None), ("Supplementary Table 2. Sensitivity analysis.", None)]
     build("sample_edge_si.docx", edge_si, no_styles=True)
+
+    backmatter_reference = [
+        ("A manuscript with back matter after references", "Title"),
+        ("References", "Heading1"),
+        ("[1] A. Author et al. A journal article. J. Chem. Phys. 2020, 152, 123456.", None),
+        ("[2] B. Author. Another journal article. DOI: 10.1000/example.2021", None),
+    ]
+    build("sample_refs_before_figures.docx", backmatter_reference + [
+        ("Figures", None), ("Figure 1. Main figure caption.", None),
+        ("1. Introduction", None), ("2. Results", None),
+    ], no_styles=True)
+    build("sample_refs_before_captions.docx", backmatter_reference + [
+        ("Figure Captions", None), ("Figure 1. Main figure caption.", None),
+    ], no_styles=True)
+    build("sample_refs_before_toc.docx", backmatter_reference + [
+        ("Table of Contents", None), ("1. Introduction", None), ("2. Results", None),
+    ], no_styles=True)
+
     print("Generated fixtures in", ROOT)
     for name in ("sample_bad_proposal.docx", "sample_bad_manuscript.docx", "sample_bad_si.docx",
                  "sample_good_proposal.docx", "sample_good_manuscript.docx", "sample_good_si.docx",
-                 "sample_good_cover_letter.docx", "sample_edge_manuscript.docx", "sample_edge_si.docx"):
+                 "sample_good_cover_letter.docx", "sample_edge_manuscript.docx", "sample_edge_si.docx",
+                 "sample_refs_before_figures.docx", "sample_refs_before_captions.docx", "sample_refs_before_toc.docx"):
         print("-", name, (ROOT / name).stat().st_size, "bytes")
 
 if __name__ == "__main__":

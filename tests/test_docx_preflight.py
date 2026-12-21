@@ -115,6 +115,18 @@ class DocxPreflightPhase2Tests(unittest.TestCase):
             with self.subTest(paragraphs=[p["text"] for p in paragraphs]):
                 self.assertEqual(reference_entries(paragraphs), expected)
 
+
+    def test_docx_back_matter_layouts_only_count_real_references(self):
+        for fixture in (
+            "sample_refs_before_figures.docx",
+            "sample_refs_before_captions.docx",
+            "sample_refs_before_toc.docx",
+        ):
+            with self.subTest(fixture=fixture):
+                out, _ = self.run_cli(FIXTURES / fixture)
+                report = json.loads((out / "preflight_report.json").read_text(encoding="utf-8"))
+                self.assertEqual(report["statistics"]["reference_entry_count"], 2)
+
     def test_numeric_values_cover_common_scientific_units(self):
         extracted = values(
             "2 × 10^3; 3x10-4 eV; 1.2 × 10⁻³ eV; 2.5 Å; "
