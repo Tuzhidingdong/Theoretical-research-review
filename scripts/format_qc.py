@@ -44,6 +44,10 @@ def _abbreviation_scan_text(text):
 
 def _valid_full_term(full,abbreviation):
     words=re.findall(r'[A-Za-z]+',full)
+    # Remove discourse lead-ins captured by the greedy phrase matcher.
+    lead_ins={'later','the','a','an','this','these','those','using','termed','called','namely'}
+    while words and words[0].lower() in lead_ins:
+        words.pop(0)
     if not words or (len(words)<2 and len(words[0])<6):
         return False
     initials=''.join(part[0].upper() for word in words for part in word.split('-') if part)
