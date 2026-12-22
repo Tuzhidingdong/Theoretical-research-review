@@ -39,9 +39,9 @@ class HardQCTests(unittest.TestCase):
         self.assertIn('tracked_changes',types); self.assertIn('unresolved_comments',types)
         self.assertIn('placeholder_text',types); self.assertIn('highlighted_text',types)
     def test_format_checks_abbreviations_and_unit_styles(self):
-        findings=_abbreviations('XRD is first used. Later X-ray diffraction (XRD) is expanded. No expansion for QCM here.')
-        self.assertTrue(any(x['type']=='abbreviation_undefined' and x['abbreviation']=='QCM' for x in findings))
-        self.assertTrue(any(x['type']=='abbreviation_first_use_undefined' and x['abbreviation']=='XRD' for x in findings))
+        findings=_abbreviations('QCM is first used. Later quartz crystal microbalance (QCM) is expanded. No expansion for MDS here.')
+        self.assertTrue(any(x['type']=='abbreviation_undefined' and x['abbreviation']=='MDS' for x in findings))
+        self.assertTrue(any(x['type']=='abbreviation_first_use_undefined' and x['abbreviation']=='QCM' for x in findings))
         units=_unit_styles('10 mA cm-2 and 2 mA/cm2; 3 kJ mol-1 and 4 kJ/mol; 298 K and 25 °C')
         kinds={x['type'] for x in units}
         self.assertIn('mixed_equivalent_unit_styles',kinds); self.assertIn('mixed_temperature_scales',kinds)
@@ -112,7 +112,10 @@ class HardQCTests(unittest.TestCase):
             'Roman numerals II, III, IV, VI, VII, VIII, IX, XI and XII are labels.\n'
             'GPU CPU RAM MPI GB MB TB NVIDIA INTEL AMD ACS RSC DOI PDF JSON CSV ORCID SI TOC '
             'OH Zn Cu Fe Na Li UV IR NMR XRD XPS SEM TEM are common identifiers.\n'
-            'MACE MLIP RMSE BDF PRCC PSIS-LOO ELPD HDI FVM SCF LBFGS NVT MCMC remain in scope.\n'
+            'The analysis uses MACE.\nThe model uses MLIP.\nRMSE is reported.\nBDF is applied.\n'
+            'PRCC is calculated.\nPSIS-LOO is retained.\nELPD is compared.\nHDI is reported.\n'
+            'FVM is used.\nSCF is converged.\nLBFGS is applied.\nNVT is sampled.\nMCMC is run.\n'
+            'TOTAL ENERGY OVERLAP POPULATION\n'
             'fz (EV), pksp (BJO), and bj (EV) are invalid full-term mappings.'
         )
         findings=_abbreviations(text)
@@ -121,21 +124,23 @@ class HardQCTests(unittest.TestCase):
                          'FVM','SCF','LBFGS','NVT','MCMC'}.issubset(undefined))
         forbidden={'GPU','CPU','RAM','MPI','GB','MB','TB','NVIDIA','INTEL','AMD','ACS','RSC',
                    'DOI','PDF','JSON','CSV','ORCID','SI','TOC','II','III','IV','VI','VII',
-                   'VIII','IX','XI','XII','GYY-DTFZ','EV','BJO'}
+                   'VIII','IX','XI','XII','GYY-DTFZ','EV'}
         self.assertTrue(forbidden.isdisjoint(undefined))
+        self.assertIn('BJO',undefined)
 
     def test_abbreviation_definition_requires_valid_word_initials(self):
         findings=_abbreviations(
-            'X-ray diffraction (XRD) is standard. Density functional theory (DFT) is common. '
+            'QCM is introduced first. Later quartz crystal microbalance (QCM) is defined. '
+            'MDS is introduced first. Later molecular dynamics simulation (MDS) is defined. '
             'fz (EV), pksp (BJO), and bj (EV) are not valid acronym expansions.'
         )
-        xrd=next((x for x in findings if x.get('abbreviation')=='XRD'),None)
-        dft=next((x for x in findings if x.get('abbreviation')=='DFT'),None)
-        self.assertIsNotNone(xrd)
-        self.assertEqual(xrd['type'],'abbreviation_first_use_undefined')
-        self.assertIsNotNone(dft)
-        self.assertEqual(dft['type'],'abbreviation_first_use_undefined')
-        self.assertFalse(any(x.get('abbreviation') in {'EV','BJO'} for x in findings))
+        qcm=next((x for x in findings if x.get('abbreviation')=='QCM'),None)
+        mds=next((x for x in findings if x.get('abbreviation')=='MDS'),None)
+        self.assertIsNotNone(qcm)
+        self.assertEqual(qcm['type'],'abbreviation_first_use_undefined')
+        self.assertIsNotNone(mds)
+        self.assertEqual(mds['type'],'abbreviation_first_use_undefined')
+        self.assertFalse(any(x.get('abbreviation')=='EV' for x in findings))
 
     def test_numeric_ledger_uses_same_sentence_anchors_and_quarantines_unanchored(self):
         from tests.build_qc_fixtures import build

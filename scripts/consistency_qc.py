@@ -162,7 +162,7 @@ def _sentence_anchor(sentence):
     variable_re=re.compile(r'(?<![A-Za-z0-9])(?:[A-Za-z][A-Za-z0-9_]*\*|[A-Z][a-z][A-Za-z0-9_]*|pH)(?![A-Za-z0-9])')
     stop={'The','This','That','These','Those','When','Where','Which','While','Using','After','Before',
           'Figure','Table','Section','Abstract','Conclusion','Conclusions','Cover','Supporting','Supplementary',
-          'Main','Results','Here','There','Their','Our','Some','Such','Both','Each','From','With','Without'}
+          'Main','Results','Here','There','Their','Our','Some','Such','Both','Each','From','With','Without','An','It','We','As'}
     for match in variable_re.finditer(sentence):
         token=match.group().strip()
         if token not in stop and len(token)<=18:

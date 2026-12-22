@@ -11,7 +11,7 @@ except ImportError:
 DEFAULT_EXCLUDE={
     'ORCID','DOI','URL','PDF','DOCX','PNG','TIFF','JSON','CSV','GPU','CPU','RAM','MPI',
     'GB','MB','TB','NVIDIA','INTEL','AMD','ACS','RSC','WILEY','SI','TOC','OH',
-    'ZN','CU','FE','NA','LI','UV','IR','NMR','XRD','XPS','SEM','TEM',
+    'ZN','CU','FE','NA','LI','PH','PKA','EV','UV','IR','NMR','XRD','XPS','SEM','TEM',
     'DFT','MD','RNA','DNA','ATP','AFM','BET','FWHM','FCC','BCC','HCP','ICP','EDS','EDX',
     'XAS','EXAFS','XANES','GC','HPLC','MS','GHZ','MHZ','THZ','K','PA','MPA','GPA',
     'MA','CM','MM','NM','MOL','WT','VOL','AT'
@@ -37,7 +37,7 @@ def _abbreviation_scan_text(text):
         upper_words=re.findall(r'(?<![A-Za-z])[A-Z][A-Z0-9]*(?![A-Za-z])',line)
         is_table=bool(re.match(r'^\s*\|.*\|\s*$',line))
         is_input_script=bool(re.search(r'&PRINT|FORCES\s+ON',line,re.I))
-        is_all_caps_script=len(upper_words)>=3
+        is_all_caps_script=len(upper_words)>=3 and not re.search(r'[a-z]',line)
         kept.append((' '*len(line)) if is_table or is_input_script or is_all_caps_script else line)
     return ''.join(kept)
 

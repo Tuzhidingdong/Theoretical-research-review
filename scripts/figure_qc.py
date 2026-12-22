@@ -91,6 +91,8 @@ def run_figure_qc(docx_path,doc,out_dir,min_dpi=300,source='main',write_manifest
             elif not dims: issues.append({'type':'image_dimensions_unreadable','severity':'INFO','image':fname,'format':ext})
             if distortion is not None and distortion>0.02: issues.append({'type':'image_stretched','severity':'FAIL','image':fname,'distortion_ratio':rec['distortion_ratio'],'threshold':0.02,'paragraph':par_index})
             if iw and iw>7.2: issues.append({'type':'image_width_exceeds_common_two_column_area','severity':'WARN','image':fname,'width_in':round(iw,3),'threshold_in':7.2})
+    for issue in issues:
+        issue.setdefault('source',source)
     # Optional Pillow enhancement: edge background estimate only; never required.
     try:
         from PIL import Image
