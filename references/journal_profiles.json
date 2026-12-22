@@ -1,0 +1,50 @@
+{
+  "generic": {
+    "abstract_max_words": 300,
+    "main_body_max_words": null,
+    "keywords_required": false,
+    "keywords_recommended": true,
+    "toc_required": false,
+    "notes": "Generic screening defaults only; confirm article type and publisher requirements."
+  },
+  "angew": {
+    "abstract_max_words": 200,
+    "main_body_max_words": null,
+    "keywords_required": false,
+    "keywords_recommended": false,
+    "toc_required": true,
+    "notes": "Screening defaults for Angewandte Chemie; TOC graphic expectations and limits vary by article type. Verify current author instructions."
+  },
+  "jacs": {
+    "abstract_max_words": 250,
+    "main_body_max_words": null,
+    "keywords_required": false,
+    "keywords_recommended": true,
+    "toc_required": true,
+    "notes": "Screening defaults for JACS; TOC graphic and abstract requirements must be checked against the current article category."
+  },
+  "pnas": {
+    "abstract_max_words": 250,
+    "main_body_max_words": 5000,
+    "keywords_required": false,
+    "keywords_recommended": true,
+    "toc_required": false,
+    "notes": "Indicative research-article screening values. PNAS article categories have distinct limits and formatting requirements."
+  },
+  "nature": {
+    "abstract_max_words": 200,
+    "main_body_max_words": 5000,
+    "keywords_required": false,
+    "keywords_recommended": false,
+    "toc_required": false,
+    "notes": "Broad Nature-family screening defaults; journal and article-type instructions supersede this profile."
+  },
+  "est": {
+    "abstract_max_words": 200,
+    "main_body_max_words": 7000,
+    "keywords_required": false,
+    "keywords_recommended": true,
+    "toc_required": false,
+    "notes": "Indicative Environmental Science & Technology screening values; verify current article-type instructions."
+  }
+}
