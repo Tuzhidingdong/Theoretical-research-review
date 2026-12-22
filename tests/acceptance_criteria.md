@@ -161,3 +161,49 @@ python scripts/docx_preflight.py --mode manuscript --main tests/fixtures/sample_
 - [ ] Cross-references to \`references/pass1_deep_audit.md\`, both mode rubrics, \`references/output_templates.md\`, domain packs, and the unchanged preflight script resolve to existing paths.
 - [ ] \`README.md\` describes the Two-Pass architecture and the review-specific Pass 1 artifact.
 - [ ] \`python -m unittest discover -s tests -v\` passes; the existing eight preflight unit tests remain green.
+
+
+## 10. v3.0 pre-release — four-step code-evidence pipeline
+
+### 10.1 Step 1 — DOCX extraction and mechanical preflight
+
+- [ ] Mode 2 manuscript review runs the docx_preflight.py manuscript command before scientific review.
+- [ ] Main + supplied SI + optional Cover Letter are processed into extracted_main.md, extracted_si.md when supplied, extracted_cover_letter.md when supplied, and preflight_report.json.
+- [ ] Abstract boundaries are manually verified; every preflight alert is classified TP / FP / not assessable and each FP has a recorded root cause.
+- [ ] The preflight script remains unchanged. Missing DOCX input is explicitly reported; no preflight artifact or result is fabricated.
+
+### 10.2 Step 2 — mandatory external literature grounding
+
+- [ ] The reviewer formulates 1–2 targeted --prior-art-query values from the manuscript's claimed L1 prediction / L2 criterion or descriptor.
+- [ ] The reviewer formulates 2–3 system-specific --rival-query values for real competing mechanisms and counter-examples.
+- [ ] lit_grounding.py is executed with repeatable query flags and produces literature_evidence.json and literature_evidence.md.
+- [ ] The report records the exact query strings and evaluates returned title, abstract, DOI, year, venue, citation count, and API status; query hits are not treated as proof without reading their metadata.
+- [ ] --offline is used only when the environment is explicitly known to have no external network access. The report then states that external literature verification was not executed.
+- [ ] Failed / unresolved DOI lookups are distinguished from offline execution and from a valid no-result query.
+
+### 10.3 Step 3 — table scan and quantitative checks
+
+- [ ] quant_audit.py scan scans extracted_main.md and extracted_si.md when present and writes quant_tables.json / quant_tables.md.
+- [ ] The reviewer inspects all tables, including small_n_warning, row/sample n, units, min_gap, DFT error-scale flags, and any missing extracted files.
+- [ ] The reviewer creates checks.json from manuscript-derived parameters and runs quant_audit.py calc --checks-json checks.json; it writes quant_checks.json / quant_checks.md.
+- [ ] At least 2–3 applicable checks are run against the paper's core assumptions, selected from boltzmann, md_barrier_ceiling, henderson_hasselbalch, transport_timescale, and dof_overfit_check.
+- [ ] No pH, pKa, energy separation, diffusion coefficient, length, sampling time, concentration, current density, or independent sample count is invented. Missing inputs are marked Not assessable with their source gap.
+- [ ] small_n_warning / min_gap are sourced from quant_tables.md; dof_overfit_check values are sourced from quant_checks.md and include dof, risk_level, and risk_reasons.
+
+### 10.4 Step 4 — grounded adjudication and final report
+
+- [ ] A completed review-specific pass1_deep_audit.md is saved after consuming the Step 1–3 artifacts and before any Pass 2 report is written.
+- [ ] L1/L2 adjudication explicitly compares the claimed prediction / descriptor against prior-art query results, reports whether same-class precedents exist, and cites real DOI/year with the substantive difference.
+- [ ] L1/L2 overfit and circularity analysis uses actual table n, small_n_warning, min_gap, and applicable dof_overfit_check outputs.
+- [ ] L3 adjudication cites at least 1–2 real competing papers returned by rival queries, each with DOI/year, and states whether the manuscript contains evidence that discriminates against each mechanism.
+- [ ] No competitor paper, DOI, year, abstract content, or quantitative output is fabricated. Unverified or missing evidence is explicitly Not assessable.
+- [ ] Core Scientific Issues discussing energy error, sampling duration, protonation, transport omission, or small-sample risk quote exact quant_checks.md / quant_tables.md numbers and units (e.g. mole fraction, barrier ceiling eV, j_lim, min_gap, n, dof).
+- [ ] Citation Audit records unresolved DOI metadata and title/abstract-to-manuscript-context mismatches with DOI, manuscript paragraph/location, lookup status, and disposition.
+- [ ] output_templates.md includes the External Literature & Quantitative Evidence Summary anchor with exact executed queries, key DOI/year, citation-audit status, and exact quantitative results.
+- [ ] Every Blocker / Scientific Major cites a Pass 1 table row and has a quantified path to a flipped core conclusion. Literature hits, tool warnings, and unquantified missing inputs cannot independently create a Major.
+- [ ] Mode 2 report retains the separate Claim-Scope Calibration item and Path A / Path B / Ceiling Cost rules.
+
+### 10.5 Required regression command
+
+- [ ] python -m unittest discover -s tests -v passes all three suites: test_docx_preflight.py, test_lit_grounding.py, and test_quant_audit.py.
+- [ ] No v3.0.0 tag is created during this pre-release. Real-manuscript acceptance is required before release tagging.
