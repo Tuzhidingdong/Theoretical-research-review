@@ -40,45 +40,82 @@ Trigger when the user asks for a pre-submission review, manuscript audit, journa
 - Conduct the Two-Pass workflow below before writing the final report. Pass 2 may then run two separate tracks: **Track A — Scientific review** and **Track B — Publication workmanship**.
 - If no DOCX is supplied, review the provided source material and explicitly state that automated DOCX preflight was not run.
 
-## 3. Mandatory Two-Pass Adversarial Review
+## 3. Mandatory four-step code-evidence pipeline (Mode 2)
 
-**Both Mode 1 and Mode 2 must execute two physically separated passes. A one-step final report is prohibited.** The Pass 1 artifact must be written to disk before Pass 2 begins.
+**Completed-manuscript reviews must execute these four steps in order.** The two-pass scientific review remains a hard gate inside Step 4: finish and save the review-specific Pass 1 artifact before writing the Pass 2 report. Do not replace code outputs with narrative estimates. Mode 1 remains an ex-ante proposal review and must not fabricate manuscript tables or results.
 
-### Step 1 — Mechanical preflight and self-audit
+### Step 1 — DOCX extraction and mechanical preflight
 
-Run the existing \`scripts/docx_preflight.py\` before deep review whenever a DOCX source is supplied:
+Run the existing script before scientific review:
 
-- Mode 1: \`python scripts/docx_preflight.py --mode proposal --main <proposal.docx> [--out-dir <dir>]\`.
-- Mode 2: \`python scripts/docx_preflight.py --mode manuscript --main <main.docx> [--si <si.docx>] [--cover-letter <cover-letter.docx>] [--out-dir <dir>]\`.
+~~~bash
+python scripts/docx_preflight.py --mode manuscript --main <main.docx> --si <si.docx> --cover-letter <cover-letter.docx> --out-dir <review-dir>/preflight
+~~~
 
-For Mode 2, verify the extracted text and JSON, classify alerts as TP / FP / not assessable, and record each FP root cause. For Mode 1, use extraction/basic counts only and record publication-format checks as not run by design. If the input is not DOCX, record \`preflight: not run — no DOCX source supplied\`; do not fabricate a preflight result.
+Omit `--si` or `--cover-letter` only when that package item was not supplied. The preflight directory must contain `extracted_main.md`, `preflight_report.json`, and, when supplied, `extracted_si.md` and `extracted_cover_letter.md`. Read the extracted content and report. Verify the Abstract boundary and classify each mechanical alert as TP / FP / not assessable, recording every FP root cause. Treat preflight output as a locator and consistency aid, never as a scientific verdict.
 
-**Stability lock:** \`scripts/docx_preflight.py\` is a stable, out-of-scope component for this review-workflow refactor. Do not edit it to make the Two-Pass process work.
+**Stability lock:** `scripts/docx_preflight.py` is unchanged and out of scope. If no DOCX is supplied, state that preflight was not run; do not claim these artifacts exist.
 
-### Step 2 — Pass 1: red-team physics, mathematics, and contribution-ceiling dissection
+### Step 2 — External literature grounding (mandatory)
 
-Load \`references/pass1_deep_audit.md\` and every applicable domain pack. Generate and save a **filled review-specific artifact named exactly \`pass1_deep_audit.md\`** in the review work directory. The repository reference file is the template; the filled artifact is the mandatory per-review deliverable.
+Before evaluating novelty or mechanisms, abstract the manuscript's actual claims and construct targeted searches:
 
-Complete all four forced-artifact interrogations:
+- **1–2 `--prior-art-query` values:** search for field precedents of the authors' claimed L1 prediction or L2 criterion/descriptor. Include the actual system, physical concept, and descriptor/prediction rather than a broad topic alone.
+- **2–3 `--rival-query` values:** search the same system for real, competing mechanisms and counter-examples. Include the material/system and the alternative pathway or rate-/potential-/structure-determining mechanism.
 
-1. **Physics & Math Ledger:** equations/scales, conservation and boundary closure, omitted physical/statistical terms, order-of-magnitude impact, and internal data contradictions.
-2. **L1 Betting Ticket Test:** ex-ante prediction versus post-hoc explanation, externally measurable observable and condition window, exact falsification condition, and a 1–2 item Minimum-Cost Bet when L1 is Hollow.
-3. **L2 Stranger-Takeaway Test:** answer all three mandatory questions—zero-retuning portability, overfit/circularity/independent holdout or negative controls, and quantitative failure boundary.
-4. **L3 Steelman Rival Test:** construct the strongest alternative explanation and decide whether discriminating evidence actually eliminates it.
+Run the tool with one flag per query:
 
-**Pass 1 prohibition:** do not discuss formatting, layout, reference style, grammar/language polishing, Title/Abstract/Conclusion/Cover Letter wording strength, or any other over-claiming issue. Do not write the final recommendation or severity-graded report in Pass 1. It is a scientific dissection, not an editorial review.
+~~~bash
+python scripts/lit_grounding.py --preflight-dir <review-dir>/preflight --prior-art-query "<L1/L2 prior-art query 1>" --prior-art-query "<optional prior-art query 2>" --rival-query "<system-specific rival mechanism 1>" --rival-query "<system-specific rival mechanism 2>" --rival-query "<optional rival mechanism 3>" --out-dir <review-dir>/evidence
+~~~
 
-For Mode 1, assess the *expected ceiling if the proposed work succeeds* and whether the design pre-registers a falsifiable bet, transferable criterion, and rival-discriminating analysis. Mark unperformed work Planned / Unknown / Not assessable. For Mode 2, audit actual Main + SI evidence and distinguish a true prior prediction from an explanation of an already known result.
+The command must produce `literature_evidence.json` and `literature_evidence.md`. Inspect actual returned titles, abstracts, DOI, year, venue, citation counts, and API status. Search results are discovery evidence; do not infer that a paper supports a claim from its title alone.
 
-**Pass 1 completion is a hard gate.** All four tables must be filled (or explicitly marked None identified / Not assessable with reason); do not proceed to Pass 2 with blank tables. If an omitted term cannot flip the core conclusion at a defensible scale, label it \`Non-flipping\`.
+`--offline` is permitted **only when the execution environment is explicitly confirmed to have no external network access**. In that case, rerun with `--offline`, and state prominently in the report that external literature verification was not executed. Do not use offline mode as a convenience or hide failed APIs as a completed literature audit.
 
-### Step 3 — Pass 2: chief-editor synthesis and final report
+### Step 3 — Table scan and quantitative / physical-scale audit (mandatory)
 
-Read the saved review-specific \`pass1_deep_audit.md\` and the Step 1 preflight artifact/self-audit. Then load the matching \`references/mode1_proposal_rubric.md\` or \`references/mode2_manuscript_rubric.md\`, and \`references/output_templates.md\`. Write the final report using the appropriate template.
+First scan all extracted Main and SI Markdown tables:
 
-**Source-of-truth lock:** every **Blocker** and **Scientific Major** must trace to a specific Pass 1 finding (table and row). Pass 1 is the only legal source for those severities. A mechanical preflight alert, stylistic preference, generic robustness prompt, or wording overreach cannot independently create a Blocker/Scientific Major. A \`Non-flipping\` item is ineligible for Major. If Pass 1 did not establish a quantitative flip path, keep the point Minor or state it as an open question.
+~~~bash
+python scripts/quant_audit.py scan --preflight-dir <review-dir>/preflight --out-dir <review-dir>/evidence
+~~~
 
-Pass 2 alone may consolidate manuscript scope/wording issues and perform the Mode 2 publication-workmanship track. That second track must not retroactively contaminate Pass 1.
+This writes `quant_tables.json` and `quant_tables.md`. Inspect every table, especially `small_n_warning`, numeric-column `n`, units, `min_gap`, and any DFT error-scale flag. Record missing Main/SI inputs rather than silently treating them as empty evidence.
+
+Then author `<review-dir>/checks.json` from the manuscript's **actual** parameters and run:
+
+~~~bash
+python scripts/quant_audit.py calc --checks-json <review-dir>/checks.json --out-dir <review-dir>/evidence
+~~~
+
+This writes `quant_checks.json` and `quant_checks.md`. Include at least **2–3 checks** directly tied to the central assumptions. Select only applicable calculators and supply their manuscript-derived inputs:
+
+- `boltzmann`: `delta_e`, `delta_e_unit`, `temperature_k`
+- `md_barrier_ceiling`: `time_ps`, `temperature_k`
+- `henderson_hasselbalch`: `ph`, `pka_list`, and the chemically justified `species_type` / `neutral_state_index`
+- `transport_timescale`: `D_m2_s` plus relevant `L_m` and/or `t_s`; include `j_A_m2`, `c_mol_m3`, and `z` when assessing a limiting current
+- `dof_overfit_check`: `n_samples`, `n_params`, `n_holdout`, `n_negative`
+
+Never invent missing pH, pKa, diffusion coefficients, lengths, sampling times, error bars, or independent sample counts. Mark unavailable inputs as not assessable and explain the missing measurement/source. `quant_tables.md` supplies table warnings and gaps; `dof_overfit_check` is a calculator result and must be read from `quant_checks.md`.
+
+### Step 4 — Evidence-grounded L1/L2/L3 adjudication and report
+
+Complete the review-specific `pass1_deep_audit.md` using the Step 1–3 outputs, save it to disk, then write the final report from `references/output_templates.md`.
+
+**External & Quantitative Grounding Rule — hard constraint**
+
+- **L1 (falsifiable prediction) and L2 (transferable criterion):** compare the claimed prediction/descriptor against actual prior-art results in `literature_evidence.md`. State whether a same-class precedent exists, identify its real DOI and year, and explain the substantive difference (or absence of one). Evaluate overfit/circularity with table-level `small_n_warning` / `min_gap` evidence in `quant_tables.md` and the actual `dof_overfit_check` result in `quant_checks.md`.
+- **L3 (mechanistic insight / correction):** cite at least **1–2 real competing papers** found by the rival queries, with DOI and year. State the competing mechanism and whether the manuscript's discriminating evidence excludes it. Do not invent a steelman rival from general LLM knowledge when retrieved competitors exist. If no result has a verified DOI or enough metadata, state that the rival grounding is not verified and do not fabricate a citation.
+- **Core Scientific Issues:** whenever discussing energy error bands, sampling duration, protonation state, omitted transport, or small-sample risk, quote exact numeric results from `quant_checks.md` / `quant_tables.md` (for example mole fraction, barrier ceiling in eV, `j_lim`, `min_gap`, `n`, or degrees of freedom). Do not replace computed values with “roughly”, “possibly large”, or other unsupported estimates.
+- **Citation Audit:** inspect every DOI row in `literature_evidence.md`. If title/abstract metadata does not match the manuscript's citation context, or a DOI remains unresolved, record the exact DOI, manuscript paragraph/location, lookup status, and mismatch/unresolved disposition in the report.
+
+**Two-pass gate inside Step 4**
+
+1. **Pass 1 — scientific dissection:** load `references/pass1_deep_audit.md` and all applicable domain packs. Complete the Physics & Math Ledger, L1 Betting Ticket, L2 Stranger-Takeaway, and L3 Steelman Rival tables. Each scientific finding must identify its manuscript locator and, where applicable, the literature DOI/year and quantitative output ID/value. Mark unperformed proposal work Planned / Unknown / Not assessable. Label findings `Non-flipping` when they cannot reverse the core conclusion. Save the completed artifact named exactly `pass1_deep_audit.md` in the review work directory.
+2. **Pass 2 — chief-editor synthesis:** read the saved Pass 1 artifact and all Step 1–3 outputs before loading the matching mode rubric and `references/output_templates.md`. Every Blocker / Scientific Major must cite a Pass 1 table row and show a quantified path to flipping the core result. Preflight alerts, literature search hits, or calculated warnings alone cannot create a Major.
+
+A review cannot skip any script, substitute a generic prompt for a required output, or write the final report before the evidence artifacts and Pass 1 file are saved. If any step cannot execute, report the exact blocker and mark affected conclusions Not assessable.
 
 ## 4. Hard Guardrails — non-negotiable
 
