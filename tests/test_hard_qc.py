@@ -78,12 +78,102 @@ class HardQCTests(unittest.TestCase):
     def test_full_cli_writes_expected_artifacts(self):
         from scripts.run_qc import main
         with tempfile.TemporaryDirectory() as tmp:
-            rc=main(['--main',str(self.fixtures['main']),'--si',str(self.fixtures['si']),'--cover-letter',str(self.fixtures['cover']),'--journal','generic','--min-dpi','300','--out-dir',tmp])
+            rc=main(['--main',str(self.fixtures['main']),'--si',str(self.fixtures['si_image']),'--cover-letter',str(self.fixtures['cover']),'--journal','generic','--min-dpi','300','--out-dir',tmp])
             self.assertEqual(rc,0)
             for f in ('extracted_main.md','extracted_si.md','extracted_cover_letter.md','qc_summary.json','qc_draft_report.md','consistency_ledger.json','consistency_ledger.md','figures/figure_manifest.json'):
                 self.assertTrue((Path(tmp)/f).is_file(),f)
             summary=json.loads((Path(tmp)/'qc_summary.json').read_text())
             self.assertIn('FAIL',summary['counts'])
+    def test_si_parent_child_label_compatibility_and_main_si_isolation(self):
+        from scripts.consistency_qc import run_consistency_qc
+        parent_refs={'main':read_docx(self.fixtures['main_parent']),
+                     'si':read_docx(self.fixtures['si_children'])}
+        parent_result=run_consistency_qc(parent_refs)['cross_references']
+        parent_types={x['type'] for x in parent_result['issues']}
+        self.assertNotIn('missing_figure_table_targets',parent_types)
+        self.assertNotIn('orphan_figure_table_captions',parent_types)
+        self.assertNotIn('missing_si_items',parent_types)
+        self.assertNotIn('orphan_si_items',parent_types)
+
+        child_refs={'main':read_docx(self.fixtures['main_child']),
+                    'si':read_docx(self.fixtures['si_parents'])}
+        child_result=run_consistency_qc(child_refs)['cross_references']
+        child_types={x['type'] for x in child_result['issues']}
+        self.assertNotIn('missing_figure_table_targets',child_types)
+        self.assertNotIn('orphan_figure_table_captions',child_types)
+        self.assertNotIn('missing_si_items',child_types)
+        self.assertNotIn('orphan_si_items',child_types)
+
+    def test_abbreviation_scan_ignores_hardware_tables_roman_and_project_codes(self):
+        text=(
+            '&PRINT\nFORCES ON ATOMS ARE WRITTEN TO DISK\n'
+            '| HARDWARE | GPU | CPU | DOI |\n'
+            'GYY-DTFZ\n'
+            'Roman numerals II, III, IV, VI, VII, VIII, IX, XI and XII are labels.\n'
+            'GPU CPU RAM MPI GB MB TB NVIDIA INTEL AMD ACS RSC DOI PDF JSON CSV ORCID SI TOC '
+            'OH Zn Cu Fe Na Li UV IR NMR XRD XPS SEM TEM are common identifiers.\n'
+            'MACE MLIP RMSE BDF PRCC PSIS-LOO ELPD HDI FVM SCF LBFGS NVT MCMC remain in scope.\n'
+            'fz (EV), pksp (BJO), and bj (EV) are invalid full-term mappings.'
+        )
+        findings=_abbreviations(text)
+        undefined={x['abbreviation'] for x in findings if x['type']=='abbreviation_undefined'}
+        self.assertTrue({'MACE','MLIP','RMSE','BDF','PRCC','PSIS-LOO','ELPD','HDI',
+                         'FVM','SCF','LBFGS','NVT','MCMC'}.issubset(undefined))
+        forbidden={'GPU','CPU','RAM','MPI','GB','MB','TB','NVIDIA','INTEL','AMD','ACS','RSC',
+                   'DOI','PDF','JSON','CSV','ORCID','SI','TOC','II','III','IV','VI','VII',
+                   'VIII','IX','XI','XII','GYY-DTFZ','EV','BJO'}
+        self.assertTrue(forbidden.isdisjoint(undefined))
+
+    def test_abbreviation_definition_requires_valid_word_initials(self):
+        findings=_abbreviations(
+            'X-ray diffraction (XRD) is standard. Density functional theory (DFT) is common. '
+            'fz (EV), pksp (BJO), and bj (EV) are not valid acronym expansions.'
+        )
+        xrd=next((x for x in findings if x.get('abbreviation')=='XRD'),None)
+        dft=next((x for x in findings if x.get('abbreviation')=='DFT'),None)
+        self.assertIsNotNone(xrd)
+        self.assertEqual(xrd['type'],'abbreviation_first_use_undefined')
+        self.assertIsNotNone(dft)
+        self.assertEqual(dft['type'],'abbreviation_first_use_undefined')
+        self.assertFalse(any(x.get('abbreviation') in {'EV','BJO'} for x in findings))
+
+    def test_numeric_ledger_uses_same_sentence_anchors_and_quarantines_unanchored(self):
+        from tests.build_qc_fixtures import build
+        main=build('numeric_anchor_main.docx',[
+            ('Numeric anchors','Title'),('Abstract','Heading1'),
+            ('Figure S9 shows a 30 ps transient; j* is 2.17 mA cm-2; activation barrier is 0.25 eV.',''),
+            ('Conclusions','Heading1'),
+            ('Figure S9 shows a 50 ps transient; j* is 2.172 mA cm-2; activation barrier is 0.30 eV.',''),
+            ('An unrelated observation is 12 ps.','')])
+        cover=build('numeric_anchor_cover.docx',[
+            ('Dear Editor',''),
+            ('Figure S9 has a 45 ps transient; j* is 2.19 mA cm-2; activation barrier is 0.28 eV.',''),
+            ('A separate reported value is 14 ps.','')])
+        result=run_consistency_qc({'main':read_docx(main),'cover_letter':read_docx(cover)})
+        by_anchor={x['anchor']:x for x in result['consistency_ledger']}
+        self.assertTrue(by_anchor['Figure S9']['potential_conflict'])
+        self.assertTrue(by_anchor['j*']['potential_conflict'])
+        self.assertTrue(by_anchor['metric:activation barrier']['potential_conflict'])
+        self.assertIn('unanchored_summary',by_anchor)
+        self.assertFalse(by_anchor['unanchored_summary']['potential_conflict'])
+
+    def test_run_qc_exports_main_and_si_images_with_source_and_dpi(self):
+        from scripts.run_qc import main
+        with tempfile.TemporaryDirectory() as tmp:
+            rc=main(['--main',str(self.fixtures['main']),'--si',str(self.fixtures['si_image']),
+                     '--journal','generic','--min-dpi','300','--out-dir',tmp])
+            self.assertEqual(rc,0)
+            manifest=json.loads((Path(tmp)/'figures/figure_manifest.json').read_text())
+            self.assertEqual({x['source'] for x in manifest['figures']},{'main','si'})
+            self.assertEqual({x['file'] for x in manifest['figures']},
+                             {'main_fig_01.png','si_fig_01.png'})
+            self.assertTrue(any(x.get('source')=='si' and x['type']=='low_effective_dpi'
+                                for x in manifest['issues']))
+            summary=json.loads((Path(tmp)/'qc_summary.json').read_text())
+            self.assertEqual(summary['figure_qc']['figure_count'],2)
+            self.assertEqual(summary['figure_qc']['main_figure_count'],1)
+            self.assertEqual(summary['figure_qc']['si_figure_count'],1)
+
     def test_all_journal_profiles_exist(self):
         data=json.loads((ROOT/'references/journal_profiles.json').read_text())
         self.assertEqual(set(data),{'generic','angew','jacs','pnas','nature','est'})
