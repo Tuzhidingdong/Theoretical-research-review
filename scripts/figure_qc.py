@@ -54,7 +54,7 @@ def _caption(paras,index):
                 return {'paragraph':paras[i]['index'],'text':txt[:240]}
     return None
 
-def run_figure_qc(docx_path,doc,out_dir,min_dpi=300):
+def run_figure_qc(docx_path,doc,out_dir,min_dpi=300,source='main',write_manifest=True):
     out=Path(out_dir); out.mkdir(parents=True,exist_ok=True); issues=[]; manifest=[]
     rels=doc['relationships']; media_map={}
     for p in doc['image_placements']:
@@ -70,7 +70,7 @@ def run_figure_qc(docx_path,doc,out_dir,min_dpi=300):
         for rid,target in media_map.items():
             if target not in z.namelist(): continue
             data=z.read(target); ext=Path(target).suffix.lower().lstrip('.') or 'bin'
-            name=f'{len(exported)+1:03d}_{_safe_name(target)}'
+            name=f'{source}_fig_{len(exported)+1:02d}.{ext}'
             (out/name).write_bytes(data); exported[target]=name
         for idx,p in enumerate(doc['image_placements'],1):
             target=media_map.get(p['relationship_id']); fname=exported.get(target)
@@ -81,7 +81,7 @@ def run_figure_qc(docx_path,doc,out_dir,min_dpi=300):
             dx=(pw/iw) if pw and iw else None; dy=(ph/ih) if ph and ih else None
             distortion=abs((pw/ph)-(iw/ih))/(pw/ph) if pw and ph and iw and ih else None
             par_index=p['paragraph_index']; caption=_caption(doc['paragraphs'],par_index-1)
-            rec={'id':f'P{idx:03d}','file':fname,'source_part':target,'format':ext,'pixel_width':pw,'pixel_height':ph,
+            rec={'id':f'{source.upper()}-P{idx:03d}','source':source,'file':fname,'source_part':target,'format':ext,'pixel_width':pw,'pixel_height':ph,
                  'layout_width_in':round(iw,4) if iw else None,'layout_height_in':round(ih,4) if ih else None,
                  'effective_dpi_x':round(dx,1) if dx else None,'effective_dpi_y':round(dy,1) if dy else None,
                  'distortion_ratio':round(distortion,5) if distortion is not None else None,
@@ -91,6 +91,8 @@ def run_figure_qc(docx_path,doc,out_dir,min_dpi=300):
             elif not dims: issues.append({'type':'image_dimensions_unreadable','severity':'INFO','image':fname,'format':ext})
             if distortion is not None and distortion>0.02: issues.append({'type':'image_stretched','severity':'FAIL','image':fname,'distortion_ratio':rec['distortion_ratio'],'threshold':0.02,'paragraph':par_index})
             if iw and iw>7.2: issues.append({'type':'image_width_exceeds_common_two_column_area','severity':'WARN','image':fname,'width_in':round(iw,3),'threshold_in':7.2})
+    for issue in issues:
+        issue.setdefault('source',source)
     # Optional Pillow enhancement: edge background estimate only; never required.
     try:
         from PIL import Image
@@ -106,5 +108,6 @@ def run_figure_qc(docx_path,doc,out_dir,min_dpi=300):
                     rec['edge_near_white_fraction']=round(white,3)
             except Exception: pass
     except ImportError: pass
-    (out/'figure_manifest.json').write_text(json.dumps({'minimum_dpi':min_dpi,'figures':manifest,'issues':issues},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+    if write_manifest:
+        (out/'figure_manifest.json').write_text(json.dumps({'minimum_dpi':min_dpi,'figures':manifest,'issues':issues},ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     return {'figures':manifest,'issues':issues}

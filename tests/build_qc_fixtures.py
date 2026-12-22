@@ -74,7 +74,26 @@ def generate():
     si=build('si_bad.docx',[('Supporting Information','Title'),('S1. Computational details','Heading1'),('Figure S1. Supplementary figure',''),('Table S1. Supplementary table',''),('The barrier at 300 K is 0.40 eV.','')])
     cl=build('cover_bad.docx',[('Dear Editor',''),('The barrier is 0.40 eV at 300 K.','')])
     good=build('good.docx',[('Clean manuscript title','Title'),('Abstract','Heading1'),('The study reports a bounded comparison.',''),('Keywords: materials, catalysis',''),('Introduction','Heading1'),('The work is described.',''),('Figure 1. A clear panel.',''),('Figure 1 shows data.',''),('Conclusions','Heading1'),('The conclusion repeats the stated value 0.2 eV.',''),('References','Heading1'),('[1] Author A. Complete journal record 2024, 10, 100. DOI: 10.5555/complete','')])
-    return {'main':main,'stretched':stretched,'si':si,'cover':cl,'good':good}
+    main_parent=build('main_parent_refs.docx',[
+        ('Parent-level SI references','Title'),('Abstract','Heading1'),
+        ('The results are shown in Figure S1 and Table S3.','')])
+    si_children=build('si_child_labels.docx',[
+        ('Supporting Information','Title'),('Figure S1a. First panel',''),
+        ('Figure S1b. Second panel',''),('Table S3a. First table part',''),
+        ('Table S3b. Second table part','')])
+    main_child=build('main_child_refs.docx',[
+        ('Child-level SI references','Title'),('Abstract','Heading1'),
+        ('The detailed data are in Figure S1b and Table S3a.','')])
+    si_parents=build('si_parent_labels.docx',[
+        ('Supporting Information','Title'),('Figure S1. Combined figure',''),
+        ('Table S3. Combined table','')])
+    si_image=build('si_with_image.docx',[
+        ('Supporting Information','Title'),('Figure S8. Embedded SI figure',''),
+        {'text':'The SI figure is shown below.','image':True},
+        ('Table S8. Supplementary values','')],images=[('si_low.png',png(400,200))])
+    return {'main':main,'stretched':stretched,'si':si,'cover':cl,'good':good,
+            'main_parent':main_parent,'si_children':si_children,'main_child':main_child,
+            'si_parents':si_parents,'si_image':si_image}
 
 if __name__=='__main__':
     for key,path in generate().items(): print(key,path,path.stat().st_size)

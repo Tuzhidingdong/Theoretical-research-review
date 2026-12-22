@@ -8,11 +8,19 @@ try:
 except ImportError:
     from docx_preflight import WORD, DOI, abstract_section, reference_entries
 
-DEFAULT_EXCLUDE={'DFT','MD','Zn','pH','eV','SI','URL','DOI','PDF','RNA','DNA','ATP','NMR','XPS','SEM','TEM','UV','IR','AFM','BET','FWHM','FCC','BCC','HCP','ICP','EDS','EDX','XAS','EXAFS','XANES','GC','HPLC','MS','GHz','MHz','THz','K','Pa','MPa','GPa','mA','cm','mm','nm','μm','Å','mol','wt','vol','at'}
+DEFAULT_EXCLUDE={
+    'ORCID','DOI','URL','PDF','DOCX','PNG','TIFF','JSON','CSV','GPU','CPU','RAM','MPI',
+    'GB','MB','TB','NVIDIA','INTEL','AMD','ACS','RSC','WILEY','SI','TOC','OH',
+    'ZN','CU','FE','NA','LI','PH','PKA','EV','UV','IR','NMR','XRD','XPS','SEM','TEM',
+    'DFT','MD','RNA','DNA','ATP','AFM','BET','FWHM','FCC','BCC','HCP','ICP','EDS','EDX',
+    'XAS','EXAFS','XANES','GC','HPLC','MS','GHZ','MHZ','THZ','K','PA','MPA','GPA',
+    'MA','CM','MM','NM','MOL','WT','VOL','AT'
+}
+ROMAN_NUMERALS={'II','III','IV','VI','VII','VIII','IX','XI','XII'}
 ABBR = re.compile(r'\b[A-Z][A-Z0-9]{1,7}(?:-[A-Z0-9]{1,7})?\b')
 FULL_THEN_ABBR = re.compile(r'\b([A-Za-z][A-Za-z-]*(?:\s+[A-Za-z][A-Za-z-]*){0,7})\s*\(([A-Z][A-Z0-9]{1,7}(?:-[A-Z0-9]{1,7})?)\)')
 ABBR_THEN_FULL = re.compile(r'\b([A-Z][A-Z0-9]{1,7}(?:-[A-Z0-9]{1,7})?)\s*\(([A-Za-z][A-Za-z-]*(?:\s+[A-Za-z][A-Za-z-]*){0,7})\)')
-PLACEHOLDERS = re.compile(r'\b(?:TODO|TBD|XXX)\b|\[\s*(?:ref|cite)\s*\]|\?\?',re.I)
+PLACEHOLDERS = re.compile(r'\b(?:TODO|TBD|XXX)\b|\[\s*(?:ref|cite)\s*\]|\?\?')
 
 
 def _issue(kind,severity,message,**kw): return {'type':kind,'severity':severity,'message':message,**kw}
@@ -22,22 +30,57 @@ def _profile(path,journal):
     if journal not in data: raise ValueError(f'Unknown journal profile: {journal}')
     return data[journal]
 
+def _abbreviation_scan_text(text):
+    """Blank non-prose rows while preserving character offsets."""
+    kept=[]
+    for line in text.splitlines(keepends=True):
+        upper_words=re.findall(r'(?<![A-Za-z])[A-Z][A-Z0-9]*(?![A-Za-z])',line)
+        is_table=bool(re.match(r'^\s*\|.*\|\s*$',line))
+        is_input_script=bool(re.search(r'&PRINT|FORCES\s+ON',line,re.I))
+        is_all_caps_script=len(upper_words)>=3 and not re.search(r'[a-z]',line)
+        kept.append((' '*len(line)) if is_table or is_input_script or is_all_caps_script else line)
+    return ''.join(kept)
+
+
+def _valid_full_term(full,abbreviation):
+    words=re.findall(r'[A-Za-z]+',full)
+    # Remove discourse lead-ins captured by the greedy phrase matcher.
+    lead_ins={'later','the','a','an','this','these','those','using','termed','called','namely'}
+    while words and words[0].lower() in lead_ins:
+        words.pop(0)
+    if not words or (len(words)<2 and len(words[0])<6):
+        return False
+    initials=''.join(part[0].upper() for word in words for part in word.split('-') if part)
+    expected=re.sub(r'[^A-Z]','',abbreviation.upper())
+    return bool(expected) and initials==expected
+
+
 def _abbreviations(text,exclude=None):
-    excluded=set(DEFAULT_EXCLUDE)|set(exclude or [])
+    excluded={x.upper() for x in (set(DEFAULT_EXCLUDE)|set(exclude or []))}
+    excluded|=ROMAN_NUMERALS
+    scan=_abbreviation_scan_text(text)
     definitions=defaultdict(list); full_to_abbr=defaultdict(list)
-    for m in FULL_THEN_ABBR.finditer(text):
-        full=' '.join(m.group(1).lower().split()); ab=m.group(2)
+    for m in FULL_THEN_ABBR.finditer(scan):
+        full=' '.join(m.group(1).lower().split()); ab=m.group(2).upper()
+        if not _valid_full_term(full,ab):
+            continue
         definitions[ab].append({'full':full,'position':m.start(),'style':'full (ABBR)'})
         full_to_abbr[full].append(ab)
-    for m in ABBR_THEN_FULL.finditer(text):
-        ab=m.group(1); full=' '.join(m.group(2).lower().split())
+    for m in ABBR_THEN_FULL.finditer(scan):
+        ab=m.group(1).upper(); full=' '.join(m.group(2).lower().split())
+        if not _valid_full_term(full,ab):
+            continue
         definitions[ab].append({'full':full,'position':m.start(),'style':'ABBR (full)'})
         full_to_abbr[full].append(ab)
-    findings=[]
-    tokens=[]
-    for m in ABBR.finditer(text):
-        ab=m.group()
-        if ab in excluded or re.search(r'\d',ab) or len(ab.replace('-', ''))>8: continue
+
+    findings=[]; tokens=[]
+    for m in ABBR.finditer(scan):
+        ab=m.group().upper()
+        if ab in excluded or re.search(r'\d',ab) or len(ab.replace('-', ''))>8:
+            continue
+        # Funding/project identifiers such as GYY-DTFZ are not scientific acronyms.
+        if re.fullmatch(r'[A-Z]{2,4}-[A-Z]{3,6}',ab) and ab!='PSIS-LOO':
+            continue
         tokens.append((ab,m.start()))
     seen=set()
     for ab,pos in tokens:
@@ -49,16 +92,18 @@ def _abbreviations(text,exclude=None):
             findings.append({'type':'abbreviation_undefined','abbreviation':ab,'first_position':first[1] if first else pos})
         else:
             earliest=min(d['position'] for d in defs)
-            if first and first[1] < earliest:
+            if first and first[1]<earliest:
                 findings.append({'type':'abbreviation_first_use_undefined','abbreviation':ab,'first_position':first[1],'first_definition_position':earliest})
         if len({d['full'] for d in defs})>1:
             findings.append({'type':'abbreviation_redefined_differently','abbreviation':ab,'definitions':defs})
         elif len(defs)>1:
             findings.append({'type':'abbreviation_repeated_definition','abbreviation':ab,'definitions':defs})
-    for full, aliases in full_to_abbr.items():
+    for full,aliases in full_to_abbr.items():
         unique=list(dict.fromkeys(aliases))
-        if len(unique)>1: findings.append({'type':'full_term_multiple_abbreviations','full_term':full,'abbreviations':unique})
+        if len(unique)>1:
+            findings.append({'type':'full_term_multiple_abbreviations','full_term':full,'abbreviations':unique})
     return findings
+
 
 UNIT_FAMILIES={
  'current_density':['mA cm-2','mA/cm2','mA cm⁻²','A m-2','A/m2'],
