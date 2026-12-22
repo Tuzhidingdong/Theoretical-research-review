@@ -633,8 +633,10 @@ def cmd_snowball(args):
     if args.second_gate_json:
         second = load_json(args.second_gate_json)
         kept_second = [r for r in second.get("records", []) if r.get("same_system") and r.get("same_question")]
-        all_peer = merge_snowball(peer, [r for r in kept_second if r.get("pool") != "review"], [], limit=10 ** 6)
-        all_review = merge_snowball(review, [r for r in kept_second if r.get("pool") == "review"], [], limit=10 ** 6)
+        new_peer = merge_snowball([], [r for r in kept_second if r.get("pool") != "review"], [], limit=10 ** 6)
+        new_review = merge_snowball([], [r for r in kept_second if r.get("pool") == "review"], [], limit=10 ** 6)
+        all_peer = dedupe_records(list(peer) + new_peer)
+        all_review = dedupe_records(list(review) + new_review)
         (outdir / "peer_pool.json").write_text(json.dumps(all_peer, ensure_ascii=False, indent=2), encoding="utf-8")
         (outdir / "review_pool.json").write_text(json.dumps(all_review, ensure_ascii=False, indent=2), encoding="utf-8")
         print("wrote peer_pool.json (%d) and review_pool.json (%d)" % (len(all_peer), len(all_review)))
