@@ -186,6 +186,24 @@ This table describes scientific support. All language-overreach observations acr
 
 A mechanical alert alone cannot create a scientific Blocker/Major. Scientific severity must be sourced from Pass 1.
 
+## 5A. External Literature & Quantitative Evidence Summary（必填）
+
+This section is the evidence-provenance anchor for all L1/L2/L3 judgments and quantitative Core Scientific Issues. Copy actual values from the generated Markdown/JSON artifacts; do not leave generic descriptions.
+
+| Evidence item | Actual execution / result |
+|---|---|
+| Step 2 prior-art queries (1–2) | [Paste each exact query string; identify which claimed L1 prediction or L2 descriptor it tests.] |
+| Step 2 rival queries (2–3) | [Paste each exact system-specific mechanism/counter-example query.] |
+| Key prior-art precedents | [For each decisive result: real DOI, year, title, venue, cited-by count, relevant abstract evidence, and whether it anticipates or differs from the manuscript claim.] |
+| Key L3 competitors (1–2 papers) | [Real DOI + year + title; state the competing mechanism and the manuscript's discriminating evidence or remaining gap.] |
+| Citation Audit | [Total DOI / resolved / unresolved; list each unresolved DOI and each title/abstract-to-context mismatch with manuscript paragraph/location and disposition.] |
+| Quantitative table scan | [Main/SI table count; relevant table IDs; n; `small_n_warning`; numeric units; `min_gap`; DFT error-scale flags; missing extracted files.] |
+| Quantitative calculations | [For each 2–3+ check: ID/type, exact manuscript inputs, exact outputs and units. Include the `dof_overfit_check` dof, risk_level and risk_reasons when applicable.] |
+| External network status | [Completed / Offline. Offline is valid only when the environment was explicitly confirmed to have no external network access; state that external literature verification was not executed.] |
+
+**Decision linkage (mandatory):** L1/L2 must state whether same-class prior art exists and cite DOI/year; L3 must cite 1–2 retrieved rival papers with DOI/year; Core Scientific Issues must quote exact numeric outputs (e.g. mole fraction, barrier ceiling eV, `j_lim`, `min_gap`, n, dof). If a required output is absent or unresolved, mark the affected conclusion Not assessable and record the blocker. Never substitute invented values or references.
+
+
 ## 6. Track B — Publication workmanship (Mode 2 only)
 
 ### Narrative logic and structure
