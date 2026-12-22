@@ -664,7 +664,7 @@ def cmd_fetch_reviews(args):
                 pmcid = ((work.get("ids") or {}).get("pmcid") or "")
         urls = [u for u in (oa_url, landing) if u]
         if pmcid:
-            urls.append("https://pmc.ncbi.nlm.nih.gov/articles/%s/" % pmcid)
+            urls.append(pmcid if pmcid.startswith("http") else "https://pmc.ncbi.nlm.nih.gov/articles/%s/" % pmcid)
         html_text, mode, used_url, error = None, "abstract_only", None, None
         if not args.offline:
             for url in urls:
@@ -674,6 +674,7 @@ def cmd_fetch_reviews(args):
                     continue
                 if valid_page(candidate, record.get("title") or ""):
                     html_text, mode, used_url = candidate, "full_text", url
+                    error = None
                     break
                 error = "page did not validate against title"
         sections = extract_review_sections(html_blocks(html_text)) if html_text else []
