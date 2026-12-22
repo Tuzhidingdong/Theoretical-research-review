@@ -1,68 +1,79 @@
 # Theoretical Research Review
 
-A two-mode, **Two-Pass adversarial review** Skill for theory-, computation-, and model-driven research. It separates whether a project can stand up scientifically from how strong and publication-ready a completed manuscript is. Both modes must complete a red-team science audit before a final report can be written.
+A two-mode review Skill for theory-, computation-, and model-driven research. It separates scientific validity from the contribution ceiling and publication workmanship. Completed-manuscript reviews use a **four-step, code-evidence pipeline** with a two-pass scientific adjudication gate.
 
 ## Modes
 
-- **Mode 1 — Proposal / Ex-ante:** assess the research question, falsifiable hypothesis, method-to-signal ratio, computational feasibility, independent parameterization, stopping rules, and *expected* contribution ceiling. Ignore formatting, word limits, layout, language polishing, and reference style.
-- **Mode 2 — Manuscript / Ex-post:** review the actual Main + SI + optional Cover Letter evidence through scientific and publication-workmanship tracks. For DOCX, the unchanged mechanical preflight runs before the scientific audit.
+- **Mode 1 — Proposal / Ex-ante:** assess the hypothesis, falsifiability, method-to-signal ratio, computational feasibility, independent parameterization, stop-loss criteria, and expected contribution ceiling. Do not produce manuscript-only formatting or publication-workmanship findings.
+- **Mode 2 — Manuscript / Ex-post:** audit the actual Main + SI + optional Cover Letter package. The four-step evidence pipeline below is mandatory before the final report.
 
-## Two-Pass architecture (v2.0)
+## Four-step evidence-driven pipeline (v3.0 pre-release)
 
-A one-step final report is prohibited in both modes.
+### Step 1 — DOCX extraction and mechanical preflight
 
-1. **Step 1 — Mechanical preflight:** run \`scripts/docx_preflight.py\` for supplied DOCX input. Mode 1 uses proposal extraction only; Mode 2 uses manuscript mode and self-audits Abstract boundaries and all alerts as TP / FP / not assessable. If no DOCX is supplied, record that preflight was not run.
-2. **Pass 1 — Red-team physics/math and contribution-ceiling dissection:** load \`references/pass1_deep_audit.md\` plus every applicable domain pack. Complete the four forced tables—Physics & Math Ledger, L1 Betting Ticket Test, L2 Stranger-Takeaway Test, and L3 Steelman Rival Test—and save a filled, review-specific artifact named exactly \`pass1_deep_audit.md\` in the review work directory. Mode 1 evaluates the planned/expected ceiling; Mode 2 audits actual Main + SI evidence. Pass 1 must not discuss formatting, references, language polishing, or wording overreach.
-3. **Pass 2 — Chief-editor synthesis:** read the saved Pass 1 artifact and preflight self-audit, then load the matching mode rubric and \`references/output_templates.md\`. All scientific Blocker/Major findings must cite a Pass 1 row; a \`Non-flipping\` issue cannot be Major. The final report separates Core Scientific Issues from the single consolidated Claim-Scope Calibration item (Mode 2 only), includes Path B **Ceiling Cost** for every Blocker/Major, and supplies a 1–2 item Ceiling Upgrade Roadmap.
+~~~bash
+python scripts/docx_preflight.py --mode manuscript --main <main.docx> --si <si.docx> --cover-letter <cover-letter.docx> --out-dir .review/preflight
+~~~
 
-The repository file \`references/pass1_deep_audit.md\` is the canonical protocol/template. Each review must create its own filled artifact; do not treat the blank template as a completed audit.
+Omit --si / --cover-letter only when not supplied. Outputs: extracted_main.md, optional extracted_si.md and extracted_cover_letter.md, and preflight_report.json. Verify the Abstract boundary and classify alerts TP / FP / not assessable. The preflight script is a stable component and is not modified by this workflow.
 
-## Quick start
+### Step 2 — External literature grounding (mandatory)
 
-The Skill entry point is [SKILL.md](SKILL.md). Read the general decision framework in \`references/core_principles.md\`, then complete the Pass 1 template and matching mode rubric. For atomistic/computational chemistry, load \`references/domain_packs/atomistic_comp_chem.md\`; for Bayesian, meta-analysis, censoring, sensitivity, or UQ methods, also load \`references/domain_packs/stats_meta_uq.md\`. Load every relevant pack for mixed-method papers.
+Construct **1–2 --prior-art-query searches** for claimed L1 predictions / L2 criteria or descriptors, and **2–3 --rival-query searches** for actual competing mechanisms in the same system:
 
-### DOCX preflight (Python 3 standard library only)
+~~~bash
+python scripts/lit_grounding.py --preflight-dir .review/preflight --prior-art-query "<L1/L2 prior-art query>" --rival-query "<system-specific rival mechanism 1>" --rival-query "<system-specific rival mechanism 2>" --out-dir .review/evidence
+~~~
 
-\`\`\`bash
-# Generate reproducible minimal fixtures
-python tests/build_fixtures.py
+Outputs: literature_evidence.json and literature_evidence.md. Inspect DOI, title, abstract, year, venue, citation count, and API status. Use --offline only when the environment is explicitly confirmed to have no external network access; then state that literature verification was not executed.
 
-# Proposal: extraction + basic word count only; no publishing/format warnings
-python scripts/docx_preflight.py \\
-  --mode proposal \\
-  --main tests/fixtures/sample_bad_proposal.docx \\
-  --out-dir .preflight/proposal
+### Step 3 — Table scan and quantitative / physical-scale audit (mandatory)
 
-# Manuscript: extraction + deterministic mechanical checks
-python scripts/docx_preflight.py \\
-  --mode manuscript \\
-  --main tests/fixtures/sample_bad_manuscript.docx \\
-  --si tests/fixtures/sample_bad_si.docx \\
-  --cover-letter tests/fixtures/sample_good_cover_letter.docx \\
-  --out-dir .preflight/manuscript
-\`\`\`
+Scan all extracted Main/SI tables:
 
-The command writes \`extracted_main.md\`; when SI is supplied it also writes \`extracted_si.md\`, and when a Cover Letter is supplied it writes \`extracted_cover_letter.md\` with \`[CL-P###]\` identifiers. Manuscript mode additionally writes \`preflight_report.json\`, including Cover Letter counts and an Abstract-boundary warning when manual verification is needed. Without \`--out-dir\`, output goes to \`<main-file-stem>_preflight/\` beside the main DOCX.
+~~~bash
+python scripts/quant_audit.py scan --preflight-dir .review/preflight --out-dir .review/evidence
+~~~
 
-**Stability boundary:** \`scripts/docx_preflight.py\` is unchanged by the v2.0 review-workflow refactor. The Two-Pass logic lives in the Skill, reference protocols, rubrics, and report templates.
+Outputs: quant_tables.json and quant_tables.md. Review small_n_warning, numeric sample counts, units, min_gap, and error-scale flags.
 
-## Review invariants
+Create checks.json from actual manuscript parameters and run at least **2–3 relevant checks**:
 
-1. Never ask theory/computation authors to perform experiments themselves. Request externally testable quantitative observables, condition windows, and falsification criteria instead.
-2. Anchor every criticism to the source: paragraph ID, section, figure/table/equation, and a short quotation where possible.
-3. Classify each scientific issue as \`Blocker\`, \`Major\`, or \`Minor\`; \`Editorial\` is Mode 2 only.
-4. Every Blocker/Major must include both **Path A — add evidence** and **Path B — narrow the claim**; Path B must also state the **Ceiling Cost**.
-5. A Major requires a quantified plausible path from error/omission to a flipped core result. \`Non-flipping\` robustness suggestions remain Minor at most.
-6. Consolidate all manuscript Title/Abstract/Main/Conclusion/Cover Letter wording-scope overreach into at most one \`Claim-Scope Calibration\` item; never split it into multiple Scientific Major issues.
-7. Gate 1–3 establish validity; Gate 4 rates L1/L2/L3/L4 contribution. A high novelty score cannot compensate for a failed validity gate.
-8. A sound review may contain zero Blockers and zero Majors.
+~~~bash
+python scripts/quant_audit.py calc --checks-json .review/checks.json --out-dir .review/evidence
+~~~
 
-## Outputs
+Outputs: quant_checks.json and quant_checks.md. Available checks: boltzmann, md_barrier_ceiling, henderson_hasselbalch, transport_timescale, and dof_overfit_check. Do not invent missing physical inputs; mark the affected check Not assessable.
 
-Use the structured report formats in \`references/output_templates.md\`. Reports must include a substantive L1/L2/L3 ceiling analysis and a **Ceiling Upgrade Roadmap** with 1–2 decisive, high-value calculations/analyses. Keep scientific judgment distinct from deterministic preflight alerts.
+### Step 4 — Evidence-grounded L1/L2/L3 adjudication and report
 
-## Scope and limitations
+Complete and save the review-specific pass1_deep_audit.md using all Step 1–3 artifacts **before** writing the final report. Then use references/output_templates.md for Pass 2.
 
-The MVP supports \`.docx\` OOXML files. It does not render page images, validate journal-specific typography automatically, resolve DOI metadata online, interpret equations, or establish scientific correctness. Figure/table citation order, SI label matching, and abstract-number matching are deterministic heuristics and require reviewer confirmation. The parser intentionally has no third-party dependencies.
+- **L1 / L2:** compare claims against prior-art results, state whether same-class precedents exist, and cite real DOI/year. Address overfit using quant_tables.md (small_n_warning, min_gap) and quant_checks.md (dof_overfit_check).
+- **L3:** cite 1–2 actual rival papers found by the rival queries, with DOI/year; test whether the manuscript's evidence excludes those mechanisms. No LLM-invented counter-literature.
+- **Core Scientific Issues:** quote exact computed values for energy separations, sampling barrier ceilings, protonation fractions, transport limits (j_lim), sample size and degrees of freedom.
+- **Citation Audit:** report unresolved DOIs and any title/abstract metadata that conflicts with its manuscript citation context, with paragraph locator and disposition.
 
-See \`tests/acceptance_criteria.md\` for the v2.0 Two-Pass and anti-boilerplate acceptance contract.
+Inside Step 4, Pass 1 completes the Physics & Math Ledger and L1/L2/L3 tests and is saved to disk; Pass 2 synthesizes the report. Every Blocker / Scientific Major must cite a Pass 1 row and demonstrate a quantified path to flipping the core conclusion. A script warning or search result alone is not a Major.
+
+## Review guardrails
+
+- Never require theory/computation authors to perform experiments; specify externally testable observables, conditions, and falsification criteria instead.
+- Anchor findings to source paragraph / figure / table / equation and short quotations.
+- Non-flipping issues remain Minor at most. An unquantified or missing input is Not assessable, not an automatic Major.
+- Every Blocker/Major includes Path A (specific evidence needed), Path B (exact narrowed claim), and a Ceiling Cost.
+- Consolidate Mode 2 wording/scope overreach into one Claim-Scope Calibration item. A sound review may contain zero Blockers and zero Majors.
+
+## Tests
+
+Run the full suite from the repository root:
+
+~~~bash
+python -m unittest discover -s tests -v
+~~~
+
+The suite covers the DOCX preflight, literature grounding, and quantitative audit engines. See tests/acceptance_criteria.md for the execution and report acceptance contract.
+
+## v3.0 status
+
+Pre-release only. No v3.0.0 tag is created until real-manuscript acceptance validates the full evidence chain.
